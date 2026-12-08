@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/libs/supabase/server";
+import { getServerUser } from "@/libs/supabase/getServerUser";
 import type { StatsPeriod, UserStats } from "@/types/stats";
 
 export type { StatsPeriod, UserStats } from "@/types/stats";
@@ -13,17 +14,17 @@ export type { StatsPeriod, UserStats } from "@/types/stats";
 export async function getListeningStats(
   period: StatsPeriod = "week"
 ): Promise<UserStats | null> {
-  const supabase = await createClient();
-
   const {
     data: { user },
     error: authError,
-  } = await supabase.auth.getUser();
+  } = await getServerUser();
 
   if (authError || !user) {
     console.error("認証エラー:", authError?.message);
     return null;
   }
+
+  const supabase = await createClient();
 
   // 期間に応じた開始日を計算
   const now = new Date();

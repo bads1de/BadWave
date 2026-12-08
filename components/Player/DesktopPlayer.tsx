@@ -51,8 +51,8 @@ const DesktopPlayer: React.FC<DesktopPlayerProps> = React.memo(
     toggleRepeat,
     toggleMobilePlayer,
   }) => {
-    const { toggleLyrics } = useLyricsStore();
-    const { openModal } = useLyricsModalStore();
+    const toggleLyrics = useLyricsStore((s) => s.toggleLyrics);
+    const openModal = useLyricsModalStore((s) => s.openModal);
 
     // PCサイズ（md: 768px以上）では歌詞モーダル、それ以下ではモバイルプレイヤーを開く
     const handleMediaClick = () => {

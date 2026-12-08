@@ -6,9 +6,12 @@ import { Song, Playlist } from "@/types";
 // モック
 jest.mock("@/hooks/stores/useLyricsStore", () => ({
   __esModule: true,
-  default: jest.fn(() => ({
-    toggleLyrics: jest.fn(),
-  })),
+  default: jest.fn(
+    (selector?: (s: { toggleLyrics: jest.Mock }) => unknown) => {
+      const state = { toggleLyrics: jest.fn() };
+      return selector ? selector(state) : state;
+    }
+  ),
 }));
 
 jest.mock("@/components/Song/MediaItem", () => {

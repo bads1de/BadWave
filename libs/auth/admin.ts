@@ -1,4 +1,4 @@
-import { createClient } from "@/libs/supabase/server";
+import { getServerUser } from "@/libs/supabase/getServerUser";
 
 /**
  * 環境変数から管理者ユーザーIDのリストを取得する関数。
@@ -35,11 +35,10 @@ export const isAdmin = (userId: string): boolean => {
  */
 export const isCurrentUserAdmin = async (): Promise<boolean> => {
   try {
-    const supabase = await createClient();
     const {
       data: { user },
       error,
-    } = await supabase.auth.getUser();
+    } = await getServerUser();
 
     if (error || !user) {
       return false;

@@ -1,4 +1,5 @@
 import { createClient } from "@/libs/supabase/server";
+import { getServerUser } from "@/libs/supabase/getServerUser";
 import { Playlist } from "@/types";
 import { throwOnSupabaseError } from "@/libs/utils/error";
 import { TABLES } from "@/constants";
@@ -8,15 +9,15 @@ import { TABLES } from "@/constants";
  * @returns {Promise<Playlist[]>} プレイリストの配列
  */
 const getPlaylists = async (): Promise<Playlist[]> => {
-  const supabase = await createClient();
-
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getServerUser();
 
   if (!user?.id) {
     return [];
   }
+
+  const supabase = await createClient();
 
   const { data, error } = await supabase
     .from(TABLES.PLAYLISTS)

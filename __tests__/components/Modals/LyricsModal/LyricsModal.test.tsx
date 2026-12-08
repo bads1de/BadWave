@@ -4,25 +4,30 @@ import LyricsModal from "@/components/Modals/LyricsModal/LyricsModal";
 
 jest.mock("@/hooks/stores/useLyricsModalStore", () => ({
   __esModule: true,
-  default: () => ({
-    isOpen: true,
-    closeModal: jest.fn(),
-  }),
+  default: (selector?: (s: { isOpen: boolean; closeModal: jest.Mock }) => unknown) => {
+    const state = {
+      isOpen: true,
+      closeModal: jest.fn(),
+    };
+    return selector ? selector(state) : state;
+  },
+}));
+
+const mockUseAudioPlayer = jest.fn(() => ({
+  formattedCurrentTime: "1:00",
+  formattedDuration: "3:00",
+  currentTime: 60,
+  duration: 180,
+  isPlaying: false,
+  handlePlay: jest.fn(),
+  handleSeek: jest.fn(),
+  onPlayNext: jest.fn(),
+  onPlayPrevious: jest.fn(),
 }));
 
 jest.mock("@/hooks/audio/useAudioPlayer", () => ({
   __esModule: true,
-  default: () => ({
-    formattedCurrentTime: "1:00",
-    formattedDuration: "3:00",
-    currentTime: 60,
-    duration: 180,
-    isPlaying: false,
-    handlePlay: jest.fn(),
-    handleSeek: jest.fn(),
-    onPlayNext: jest.fn(),
-    onPlayPrevious: jest.fn(),
-  }),
+  default: () => mockUseAudioPlayer(),
 }));
 
 jest.mock("@/components/Lyrics/SyncedLyrics", () => "synced-lyrics-stub");
@@ -42,32 +47,58 @@ const mockSong = {
   created_at: "2024-01-01",
 };
 
+const defaultPlaybackProps = {
+  isPlaying: false,
+  currentTime: 60,
+  duration: 180,
+  formattedCurrentTime: "1:00",
+  formattedDuration: "3:00",
+  handlePlay: jest.fn(),
+  handleSeek: jest.fn(),
+  onPlayNext: jest.fn(),
+  onPlayPrevious: jest.fn(),
+};
+
 describe("components/Modals/LyricsModal/LyricsModal", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("LyricsModal 単体を描画しても useAudioPlayer を呼び出さない", () => {
+    render(<LyricsModal song={mockSong} {...defaultPlaybackProps} />);
+    expect(mockUseAudioPlayer).not.toHaveBeenCalled();
+  });
+
   it("モーダルが開いている場合は内容を表示する", () => {
-    render(<LyricsModal song={mockSong} />);
+    render(<LyricsModal song={mockSong} {...defaultPlaybackProps} />);
     expect(document.querySelector("synced-lyrics-stub")).toBeInTheDocument();
     expect(document.querySelector("artwork-stub")).toBeInTheDocument();
     expect(document.querySelector("controls-stub")).toBeInTheDocument();
   });
 
   it("ヘッダーに閉じるボタンがある", () => {
-    render(<LyricsModal song={mockSong} />);
+    render(<LyricsModal song={mockSong} {...defaultPlaybackProps} />);
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 
   it("キューボタンがある", () => {
-    render(<LyricsModal song={mockSong} />);
+    render(<LyricsModal song={mockSong} {...defaultPlaybackProps} />);
     expect(screen.getByRole("button", { name: "Queue" })).toBeInTheDocument();
   });
 
   it("歌詞がない場合はデフォルトテキストを渡す", () => {
-    render(<LyricsModal song={{ ...mockSong, lyrics: undefined }} />);
+    render(
+      <LyricsModal
+        song={{ ...mockSong, lyrics: undefined }}
+        {...defaultPlaybackProps}
+      />
+    );
     const stub = document.querySelector("synced-lyrics-stub");
     expect(stub).toHaveAttribute("lyrics", "歌詞はありません");
   });
 
   it("SYNC_STATUSラベルが表示される", () => {
-    render(<LyricsModal song={mockSong} />);
+    render(<LyricsModal song={mockSong} {...defaultPlaybackProps} />);
     expect(screen.getByText("SYNC_STATUS: ACTIVE")).toBeInTheDocument();
   });
 });

@@ -28,8 +28,6 @@ jest.mock("@/hooks/audio/useAudioControl", () => ({
 
 jest.mock("@/components/Mobile/MobileTabs", () => "div");
 jest.mock("@/components/Player/PlayerContent", () => "div");
-// Player imports from ../Modals/LyricsModal/LyricsModal
-jest.mock("@/components/Modals/LyricsModal/LyricsModal", () => "div");
 jest.mock("next/image", () => "img");
 
 describe("components/Player/Player", () => {

@@ -2,6 +2,7 @@
 
 import { Song } from "@/types";
 import { createClient } from "@/libs/supabase/server";
+import { getServerUser } from "@/libs/supabase/getServerUser";
 import { extractSongsFromJoin } from "@/libs/song/songUtils";
 import { throwOnSupabaseError } from "@/libs/utils/error";
 import { TABLES } from "@/constants";
@@ -32,7 +33,7 @@ const getPlaylistSongs = async (
   // 現在のユーザー情報を取得
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getServerUser();
 
   // プレイリストが非公開で、ユーザーが未ログインまたはプレイリストの所有者でない場合
   if (!playlist.is_public && (!user?.id || user.id !== playlist.user_id)) {

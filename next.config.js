@@ -14,6 +14,7 @@ const nextConfig = {
     unoptimized: true,
   },
   experimental: {
+    optimizePackageImports: ["framer-motion"],
     serverActions: {
       bodySizeLimit: "50mb",
     },

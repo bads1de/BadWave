@@ -1,5 +1,6 @@
 import { SongWithRecommendation } from "@/types";
 import { createClient } from "@/libs/supabase/server";
+import { getServerUser } from "@/libs/supabase/getServerUser";
 import { getErrorMessage } from "@/libs/utils/error";
 
 /**
@@ -10,17 +11,17 @@ import { getErrorMessage } from "@/libs/utils/error";
 const getRecommendations = async (
   limit: number = 10
 ): Promise<SongWithRecommendation[]> => {
-  // supabaseクライアントを初期化
-  const supabase = await createClient();
-
   // 現在のユーザーセッションを取得
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getServerUser();
 
   if (!user?.id) {
     return [];
   }
+
+  // supabaseクライアントを初期化
+  const supabase = await createClient();
 
   try {
     // 推薦曲を取得するファンクションを呼び出す

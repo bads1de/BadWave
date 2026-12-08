@@ -7,29 +7,40 @@ import { IoMdClose } from "react-icons/io";
 import { HiOutlineQueueList } from "react-icons/hi2";
 import { Song } from "@/types";
 import useLyricsModalStore from "@/hooks/stores/useLyricsModalStore";
-import useAudioPlayer from "@/hooks/audio/useAudioPlayer";
 import SyncedLyrics from "@/components/Lyrics/SyncedLyrics";
 import LyricsModalArtwork from "./LyricsModalArtwork";
 import LyricsModalControls from "./LyricsModalControls";
 
-interface LyricsModalProps {
+export interface LyricsModalPlaybackProps {
+  isPlaying: boolean;
+  currentTime: number;
+  duration: number;
+  formattedCurrentTime: string;
+  formattedDuration: string;
+  handlePlay: () => void;
+  handleSeek: (time: number) => void;
+  onPlayNext: () => void;
+  onPlayPrevious: () => void;
+}
+
+interface LyricsModalProps extends LyricsModalPlaybackProps {
   song: Song;
 }
 
-const LyricsModal: React.FC<LyricsModalProps> = ({ song }) => {
-  const { isOpen, closeModal } = useLyricsModalStore();
-
-  const {
-    formattedCurrentTime,
-    formattedDuration,
-    currentTime,
-    duration,
-    isPlaying,
-    handlePlay,
-    handleSeek,
-    onPlayNext,
-    onPlayPrevious,
-  } = useAudioPlayer(song?.song_path);
+const LyricsModal: React.FC<LyricsModalProps> = ({
+  song,
+  isPlaying,
+  currentTime,
+  duration,
+  formattedCurrentTime,
+  formattedDuration,
+  handlePlay,
+  handleSeek,
+  onPlayNext,
+  onPlayPrevious,
+}) => {
+  const isOpen = useLyricsModalStore((s) => s.isOpen);
+  const closeModal = useLyricsModalStore((s) => s.closeModal);
 
   const lyrics = song?.lyrics ?? "歌詞はありません";
 
@@ -165,4 +176,4 @@ const LyricsModal: React.FC<LyricsModalProps> = ({ song }) => {
   );
 };
 
-export default LyricsModal;
+export default React.memo(LyricsModal);

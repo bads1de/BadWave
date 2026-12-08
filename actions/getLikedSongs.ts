@@ -2,6 +2,7 @@
 
 import { Song } from "@/types";
 import { createClient } from "@/libs/supabase/server";
+import { getServerUser } from "@/libs/supabase/getServerUser";
 import { extractSongsFromJoin } from "@/libs/song/songUtils";
 import { throwOnSupabaseError } from "@/libs/utils/error";
 import { TABLES } from "@/constants";
@@ -11,17 +12,17 @@ import { TABLES } from "@/constants";
  * @returns {Promise<Song[]>} いいねした曲の配列
  */
 const getLikedSongs = async (): Promise<Song[]> => {
-  // supabaseクライアントを初期化
-  const supabase = await createClient();
-
   // 現在のユーザーセッションを取得
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getServerUser();
 
   if (!user?.id) {
     return [];
   }
+
+  // supabaseクライアントを初期化
+  const supabase = await createClient();
 
   // いいねされた曲を取得
   const { data, error } = await supabase

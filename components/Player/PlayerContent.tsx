@@ -9,6 +9,7 @@ import useAudioEqualizer from "@/hooks/audio/useAudioEqualizer";
 import usePlaybackRate from "@/hooks/audio/usePlaybackRate";
 import useAudioEffects from "@/hooks/audio/useAudioEffects";
 import useMediaSession from "@/hooks/player/useMediaSession";
+import LyricsModal from "../Modals/LyricsModal/LyricsModal";
 
 interface PlayerContentProps {
   song: Song;
@@ -108,6 +109,20 @@ const PlayerContent: React.FC<PlayerContentProps> = React.memo(
             toggleMobilePlayer={toggleMobilePlayer}
           />
         )}
+
+        {/* 全画面歌詞モーダル（useAudioPlayer を単一インスタンスに保つため PlayerContent 配下へ配置） */}
+        <LyricsModal
+          song={song}
+          isPlaying={isPlaying}
+          currentTime={currentTime}
+          duration={duration}
+          formattedCurrentTime={formattedCurrentTime}
+          formattedDuration={formattedDuration}
+          handlePlay={handlePlay}
+          handleSeek={handleSeek}
+          onPlayNext={onPlayNext}
+          onPlayPrevious={onPlayPrevious}
+        />
       </>
     );
   }

@@ -7,6 +7,18 @@ import { Song } from "@/types";
 jest.mock("@/hooks/audio/useAudioPlayer");
 jest.mock("@/hooks/audio/useAudioEqualizer", () => jest.fn());
 jest.mock("@/hooks/audio/usePlaybackRate", () => jest.fn());
+jest.mock("@/hooks/audio/useAudioEffects", () => jest.fn());
+jest.mock("@/hooks/player/useMediaSession", () => jest.fn());
+
+const mockLyricsModal = jest.fn();
+jest.mock("@/components/Modals/LyricsModal/LyricsModal", () => ({
+  __esModule: true,
+  default: (props: Record<string, unknown>) => {
+    mockLyricsModal(props);
+    const React = jest.requireActual<typeof import("react")>("react");
+    return React.createElement("div", { "data-testid": "lyrics-modal-stub" });
+  },
+}));
 
 // Mock child components
 jest.mock("@/components/Player/DesktopPlayer", () => {
@@ -138,5 +150,30 @@ describe("components/Player/PlayerContent", () => {
     );
     
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+
+  it("renders LyricsModal with playback props and calls useAudioPlayer only once", () => {
+    render(
+      <PlayerContent
+        song={mockSong}
+        isMobilePlayer={false}
+        toggleMobilePlayer={jest.fn()}
+        playlists={[]}
+      />
+    );
+
+    expect(useAudioPlayer).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("lyrics-modal-stub")).toBeInTheDocument();
+    expect(mockLyricsModal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        song: mockSong,
+        isPlaying: false,
+        currentTime: 0,
+        duration: 180,
+        formattedCurrentTime: "0:00",
+        formattedDuration: "3:00",
+        handlePlay: mockHandlePlay,
+      })
+    );
   });
 });
