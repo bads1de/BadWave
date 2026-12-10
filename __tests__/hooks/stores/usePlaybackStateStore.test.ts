@@ -140,4 +140,21 @@ describe("usePlaybackStateStore", () => {
 
     expect(result.current.isRestoring).toBe(false);
   });
+
+  it("hasHydratedとisRestoringはlocalStorageに永続化されないこと", () => {
+    const { result } = renderHook(() => usePlaybackStateStore());
+
+    act(() => {
+      result.current.savePlaybackState("song-123", 15, ["song-123"]);
+      result.current.setHasHydrated(true);
+      result.current.setIsRestoring(true);
+    });
+
+    const partialize = usePlaybackStateStore.persist.getOptions().partialize;
+    expect(partialize).toBeDefined();
+    const persisted = partialize!(result.current) as Record<string, unknown>;
+    expect(persisted.songId).toBe("song-123");
+    expect(persisted.hasHydrated).toBeUndefined();
+    expect(persisted.isRestoring).toBeUndefined();
+  });
 });

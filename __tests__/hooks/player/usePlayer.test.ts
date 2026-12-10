@@ -212,4 +212,34 @@ describe("hooks/player/usePlayer", () => {
     const stored = JSON.parse(localStorage.getItem("badwave-player") || "{}");
     expect(stored.state.isLoading).toBeUndefined();
   });
+
+  it("should regenerate shuffledIds when setIds is called while shuffling", () => {
+    const { result } = renderHook(() => usePlayer());
+
+    act(() => {
+      result.current.setIds(["1", "2"]);
+      result.current.toggleShuffle();
+    });
+
+    const newIds = ["10", "20", "30"];
+    act(() => {
+      result.current.setIds(newIds);
+      result.current.setId("10");
+    });
+
+    expect(result.current.shuffledIds.slice().sort()).toEqual(["10", "20", "30"]);
+    expect(result.current.getNextSongId()).toBeDefined();
+  });
+
+  it("should clear shuffledIds on reset", () => {
+    const { result } = renderHook(() => usePlayer());
+
+    act(() => {
+      result.current.setIds(["1", "2", "3"]);
+      result.current.toggleShuffle();
+      result.current.reset();
+    });
+
+    expect(result.current.shuffledIds).toEqual([]);
+  });
 });

@@ -30,8 +30,10 @@ class MockAudio {
   pause = jest.fn();
   load = jest.fn();
 
-  constructor(url: string) {
-    this.src = url;
+  constructor(url?: string) {
+    if (url) {
+      this.src = url;
+    }
   }
 }
 
@@ -110,5 +112,56 @@ describe("hooks/audio/useAudioWave", () => {
 
     expect(result.current.currentTime).toBe(30);
     expect(result.current.audioElement?.currentTime).toBe(30);
+  });
+
+  it("removes all registered event listeners and closes AudioContext on cleanup", async () => {
+    const { result } = renderHook(() => useAudioWaveStore());
+
+    await act(async () => {
+      await result.current.initializeAudio("test.mp3", "song-1");
+    });
+
+    const audio = result.current.audioElement!;
+    const ctx = result.current.audioContext!;
+    expect(audio.crossOrigin).toBe("anonymous");
+
+    const addCalls = (audio.addEventListener as jest.Mock).mock.calls;
+    const registeredEvents = addCalls.map(([event]: [string]) => event);
+    expect(registeredEvents).toEqual(
+      expect.arrayContaining(["timeupdate", "loadedmetadata", "ended", "play", "pause"])
+    );
+
+    act(() => {
+      result.current.cleanup();
+    });
+
+    const removeCalls = (audio.removeEventListener as jest.Mock).mock.calls;
+    addCalls.forEach(([event, handler]: [string, unknown]) => {
+      expect(removeCalls).toContainEqual([event, handler]);
+    });
+    expect(ctx.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("syncs isPlaying when native play and pause events fire", async () => {
+    const { result } = renderHook(() => useAudioWaveStore());
+
+    await act(async () => {
+      await result.current.initializeAudio("test.mp3", "song-1");
+    });
+
+    const audio = result.current.audioElement!;
+    const addCalls = (audio.addEventListener as jest.Mock).mock.calls;
+    const playHandler = addCalls.find(([event]: [string]) => event === "play")?.[1] as () => void;
+    const pauseHandler = addCalls.find(([event]: [string]) => event === "pause")?.[1] as () => void;
+
+    act(() => {
+      playHandler();
+    });
+    expect(result.current.isPlaying).toBe(true);
+
+    act(() => {
+      pauseHandler();
+    });
+    expect(result.current.isPlaying).toBe(false);
   });
 });

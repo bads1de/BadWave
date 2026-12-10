@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { AudioEngine } from "@/libs/audio/AudioEngine";
 import usePlayer from "@/hooks/player/usePlayer";
 import useVolumeStore from "@/hooks/stores/useVolumeStore";
@@ -44,6 +44,7 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
  */
 export const useKeyboardShortcuts = () => {
   const [showHelp, setShowHelp] = useState(false);
+  const previousVolumeRef = useRef<number>(0.5);
 
   const getActiveAudio = useCallback((): HTMLAudioElement | null => {
     if (globalAudioPlayerRef.activePlayer === "wave") {
@@ -73,7 +74,14 @@ export const useKeyboardShortcuts = () => {
         case " ":
         case "k":
         case "K": {
-          if (audio) {
+          if (globalAudioPlayerRef.activePlayer === "wave") {
+            const waveStore = useAudioWaveStore.getState();
+            if (waveStore.isPlaying) {
+              waveStore.pause();
+            } else {
+              waveStore.play().catch(() => {});
+            }
+          } else if (audio) {
             if (audio.paused) audio.play().catch(() => {});
             else audio.pause();
           }
@@ -113,7 +121,16 @@ export const useKeyboardShortcuts = () => {
         }
         case "m":
         case "M": {
-          if (audio) audio.muted = !audio.muted;
+          if (globalAudioPlayerRef.activePlayer === "wave") {
+            if (audio) audio.muted = !audio.muted;
+          } else {
+            if (volumeStore.volume > 0) {
+              previousVolumeRef.current = volumeStore.volume;
+              volumeStore.setVolume(0);
+            } else {
+              volumeStore.setVolume(previousVolumeRef.current || 0.5);
+            }
+          }
           e.preventDefault();
           break;
         }

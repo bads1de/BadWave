@@ -1,6 +1,7 @@
 import { renderHook, act } from "@testing-library/react";
 import useAudioPlayer from "@/hooks/audio/useAudioPlayer";
 import usePlayer from "@/hooks/player/usePlayer";
+import usePlaybackStateStore from "@/hooks/stores/usePlaybackStateStore";
 
 // Mock AudioEngine
 const mockAudio = {
@@ -32,6 +33,8 @@ jest.mock("@/libs/audio/AudioEngine", () => ({
 // Mock hooks
 jest.mock("@/hooks/player/usePlayer", () => {
   const mockState = {
+    ids: ["song-1", "song-2"] as string[],
+    activeId: "song-1" as string | undefined,
     isRepeating: false,
     isShuffling: false,
     toggleRepeat: jest.fn(),
@@ -40,7 +43,8 @@ jest.mock("@/hooks/player/usePlayer", () => {
     getPreviousSongId: jest.fn(),
     setId: jest.fn(),
   };
-  const fn = (selector: (state: unknown) => unknown) => (selector ? selector(mockState) : mockState);
+  const fn = (selector?: (state: unknown) => unknown) =>
+    selector ? selector(fn) : fn;
   Object.assign(fn, mockState);
   return {
     __esModule: true,
@@ -176,5 +180,36 @@ describe("useAudioPlayer", () => {
     const addEventListenerCalls = (mockAudio.addEventListener as jest.Mock).mock.calls;
     const canplaythroughCall = addEventListenerCalls.find(([event]) => event === "canplaythrough");
     expect(canplaythroughCall).toBeDefined();
+  });
+
+  it("should save latest activeId and ids on pause without stale closure", () => {
+    const player = usePlayer as unknown as {
+      activeId: string | undefined;
+      ids: string[];
+    };
+    player.activeId = "song-1";
+    player.ids = ["song-1", "song-2"];
+
+    const { rerender } = renderHook(({ url }) => useAudioPlayer(url), {
+      initialProps: { url: songUrl },
+    });
+
+    // キューと再生曲を同URLのまま変更した状態を模擬
+    player.activeId = "song-99";
+    player.ids = ["song-99", "song-100"];
+    rerender({ url: songUrl });
+
+    const pauseCall = (mockAudio.addEventListener as jest.Mock).mock.calls.find(
+      ([event]) => event === "pause"
+    );
+    expect(pauseCall).toBeDefined();
+
+    mockAudio.currentTime = 12;
+    act(() => {
+      pauseCall![1]();
+    });
+
+    expect(usePlaybackStateStore.getState().songId).toBe("song-99");
+    expect(usePlaybackStateStore.getState().playlist).toEqual(["song-99", "song-100"]);
   });
 });

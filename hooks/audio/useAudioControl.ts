@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { globalAudioPlayerRef } from "@/hooks/audio/useAudioWave";
+import { AudioEngine } from "@/libs/audio/AudioEngine";
 
 /**
  * オーディオのグローバルな制御を行うためのカスタムフック
@@ -17,9 +18,11 @@ export const useAudioControl = () => {
       globalAudioPlayerRef.pauseMainPlayer();
     }
 
-    // 実際のオーディオ要素を停止
-    if (globalAudioPlayerRef.mainPlayerAudioRef) {
-      globalAudioPlayerRef.mainPlayerAudioRef.pause();
+    // 実際のオーディオ要素を停止（子コンポーネントのアンマウントでrefがクリア済みの場合もAudioEngine経由で停止）
+    const audioElement =
+      globalAudioPlayerRef.mainPlayerAudioRef ?? AudioEngine.getInstance().audio;
+    if (audioElement) {
+      audioElement.pause();
     }
   }, []);
 

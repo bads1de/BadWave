@@ -50,4 +50,24 @@ describe("hooks/audio/useAudioEqualizer", () => {
 
     expect(mockFilter.gain.value).toBe(0);
   });
+
+  it("applies persisted equalizer settings when engine initializes after mount", () => {
+    mockEngine.isInitialized = false;
+    let onInitialized: (() => void) | undefined;
+    (mockEngine as unknown as { subscribeInitialized?: (cb: () => void) => () => void }).subscribeInitialized =
+      jest.fn((cb: () => void) => {
+        onInitialized = cb;
+        return jest.fn();
+      });
+
+    renderHook(() => useAudioEqualizer());
+    expect(mockFilter.gain.value).toBe(0);
+
+    act(() => {
+      mockEngine.isInitialized = true;
+      onInitialized?.();
+    });
+
+    expect(mockFilter.gain.value).toBe(5);
+  });
 });

@@ -10,18 +10,25 @@ const useAudioEqualizer = () => {
   const isEnabled = useEqualizerStore((state) => state.isEnabled);
   const bands = useEqualizerStore((state) => state.bands);
 
-  // ストアのゲイン変更を反映
+  // ストアのゲイン変更とエンジン初期化完了を反映
   useEffect(() => {
     const engine = AudioEngine.getInstance();
-    // フィルターがまだ生成されていない場合はスキップ（初期化待ち）
-    if (!engine.isInitialized || engine.filters.length === 0) return;
+    const applyEq = () => {
+      if (!engine.isInitialized || engine.filters.length === 0) return;
 
-    engine.filters.forEach((filter, index) => {
-      const band = bands[index];
-      if (band) {
-        filter.gain.value = isEnabled ? band.gain : 0;
-      }
-    });
+      engine.filters.forEach((filter, index) => {
+        const band = bands[index];
+        if (band) {
+          filter.gain.value = isEnabled ? band.gain : 0;
+        }
+      });
+    };
+
+    applyEq();
+    const unsubscribe = engine.subscribeInitialized?.(applyEq);
+    return () => {
+      unsubscribe?.();
+    };
   }, [bands, isEnabled]);
 
   return {

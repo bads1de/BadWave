@@ -11,22 +11,29 @@ const mockSetId = jest.fn();
 const mockSetIds = jest.fn();
 const mockSetIsRestoring = jest.fn();
 
+const mockWithSelector = <T extends Record<string, unknown>>(state: T) =>
+  (selector?: (s: T) => unknown) => (selector ? selector(state) : state);
+
 describe("PlaybackStateProvider", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (usePlayer as unknown as jest.Mock).mockReturnValue({
-      setId: mockSetId,
-      setIds: mockSetIds,
-    });
+    (usePlayer as unknown as jest.Mock).mockImplementation(
+      mockWithSelector({
+        setId: mockSetId,
+        setIds: mockSetIds,
+      })
+    );
   });
 
   it("保存された再生状態がない場合は何もしないこと", () => {
-    (usePlaybackStateStore as unknown as jest.Mock).mockReturnValue({
-      songId: null,
-      playlist: [],
-      hasHydrated: true,
-      setIsRestoring: mockSetIsRestoring,
-    });
+    (usePlaybackStateStore as unknown as jest.Mock).mockImplementation(
+      mockWithSelector({
+        songId: null,
+        playlist: [],
+        hasHydrated: true,
+        setIsRestoring: mockSetIsRestoring,
+      })
+    );
 
     render(
       <PlaybackStateProvider>
@@ -40,12 +47,14 @@ describe("PlaybackStateProvider", () => {
   });
 
   it("ハイドレーション前は復元しないこと", () => {
-    (usePlaybackStateStore as unknown as jest.Mock).mockReturnValue({
-      songId: "song-123",
-      playlist: ["song-1", "song-2"],
-      hasHydrated: false,
-      setIsRestoring: mockSetIsRestoring,
-    });
+    (usePlaybackStateStore as unknown as jest.Mock).mockImplementation(
+      mockWithSelector({
+        songId: "song-123",
+        playlist: ["song-1", "song-2"],
+        hasHydrated: false,
+        setIsRestoring: mockSetIsRestoring,
+      })
+    );
 
     render(
       <PlaybackStateProvider>
@@ -59,12 +68,14 @@ describe("PlaybackStateProvider", () => {
   });
 
   it("保存された再生状態がある場合にプレイヤーを設定しisRestoringをtrueにすること", async () => {
-    (usePlaybackStateStore as unknown as jest.Mock).mockReturnValue({
-      songId: "song-123",
-      playlist: ["song-1", "song-2", "song-3"],
-      hasHydrated: true,
-      setIsRestoring: mockSetIsRestoring,
-    });
+    (usePlaybackStateStore as unknown as jest.Mock).mockImplementation(
+      mockWithSelector({
+        songId: "song-123",
+        playlist: ["song-1", "song-2", "song-3"],
+        hasHydrated: true,
+        setIsRestoring: mockSetIsRestoring,
+      })
+    );
 
     render(
       <PlaybackStateProvider>
@@ -80,12 +91,14 @@ describe("PlaybackStateProvider", () => {
   });
 
   it("プレイリストが空の場合はsetIdsを呼ばないこと", async () => {
-    (usePlaybackStateStore as unknown as jest.Mock).mockReturnValue({
-      songId: "song-123",
-      playlist: [],
-      hasHydrated: true,
-      setIsRestoring: mockSetIsRestoring,
-    });
+    (usePlaybackStateStore as unknown as jest.Mock).mockImplementation(
+      mockWithSelector({
+        songId: "song-123",
+        playlist: [],
+        hasHydrated: true,
+        setIsRestoring: mockSetIsRestoring,
+      })
+    );
 
     render(
       <PlaybackStateProvider>
@@ -100,12 +113,14 @@ describe("PlaybackStateProvider", () => {
   });
 
   it("子コンポーネントをレンダリングすること", () => {
-    (usePlaybackStateStore as unknown as jest.Mock).mockReturnValue({
-      songId: null,
-      playlist: [],
-      hasHydrated: true,
-      setIsRestoring: mockSetIsRestoring,
-    });
+    (usePlaybackStateStore as unknown as jest.Mock).mockImplementation(
+      mockWithSelector({
+        songId: null,
+        playlist: [],
+        hasHydrated: true,
+        setIsRestoring: mockSetIsRestoring,
+      })
+    );
 
     const { getByText } = render(
       <PlaybackStateProvider>

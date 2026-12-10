@@ -5,6 +5,7 @@ import useEffectStore, {
 } from "@/hooks/stores/useEffectStore";
 import useSpatialStore from "@/hooks/stores/useSpatialStore";
 import usePlaybackRateStore from "@/hooks/stores/usePlaybackRateStore";
+import useNightCoreStore from "@/hooks/stores/useNightCoreStore";
 import { AudioEngine } from "@/libs/audio/AudioEngine";
 
 /**
@@ -31,7 +32,9 @@ const useAudioEffects = () => {
   } = useEffectStore();
 
   const { isSpatialEnabled, toggleSpatialEnabled } = useSpatialStore();
+  const isNightCoreEnabled = useNightCoreStore((state) => state.isEnabled);
   const setRate = usePlaybackRateStore((state) => state.setRate);
+  const shouldDisablePitchPreserve = isSlowedReverb || isNightCoreEnabled;
 
   // --- Slowed + Reverb Logic ---
   const previousRateRef = useRef<number | null>(null);
@@ -51,14 +54,20 @@ const useAudioEffects = () => {
       engine.setPreservesPitch(false);
       engine.setSlowedReverbMode(true);
     } else {
-      engine.setPreservesPitch(true);
+      engine.setPreservesPitch(!isNightCoreEnabled);
       engine.setSlowedReverbMode(false);
 
       if (previousRateRef.current !== null) {
         setRate(previousRateRef.current);
       }
     }
-  }, [isSlowedReverb, setRate]);
+  }, [isSlowedReverb, isNightCoreEnabled, setRate]);
+
+  // --- NightCore Pitch Logic ---
+  useEffect(() => {
+    const engine = AudioEngine.getInstance();
+    engine.setPreservesPitch(!shouldDisablePitchPreserve);
+  }, [shouldDisablePitchPreserve]);
 
   // --- Spatial Audio Logic ---
   useEffect(() => {
@@ -116,14 +125,9 @@ const useAudioEffects = () => {
     // Bass Boost
     engine.setBassBoostMode(isBassBoostEnabled);
 
-    // Slowed + Reverb (モード設定とピッチ補正のみ)
-    if (isSlowedReverb) {
-      engine.setSlowedReverbMode(true);
-      engine.setPreservesPitch(false);
-    } else {
-      engine.setSlowedReverbMode(false);
-      engine.setPreservesPitch(true);
-    }
+    // Slowed + Reverb & NightCore (モード設定とピッチ補正)
+    engine.setSlowedReverbMode(isSlowedReverb);
+    engine.setPreservesPitch(!shouldDisablePitchPreserve);
   }, [
     isSpatialEnabled,
     is8DAudioEnabled,
@@ -131,6 +135,7 @@ const useAudioEffects = () => {
     isRetroEnabled,
     isBassBoostEnabled,
     isSlowedReverb,
+    shouldDisablePitchPreserve,
   ]);
 
   // オーディオイベントリスナー
@@ -140,11 +145,7 @@ const useAudioEffects = () => {
     if (!audio) return;
 
     const handleDurationChange = () => {
-      if (isSlowedReverb) {
-        engine.setPreservesPitch(false);
-      } else {
-        engine.setPreservesPitch(true);
-      }
+      engine.setPreservesPitch(!shouldDisablePitchPreserve);
     };
 
     const handlePlay = () => {
@@ -162,7 +163,7 @@ const useAudioEffects = () => {
       audio.removeEventListener("durationchange", handleDurationChange);
       audio.removeEventListener("play", handlePlay);
     };
-  }, [isSlowedReverb, applyEffects]);
+  }, [shouldDisablePitchPreserve, applyEffects]);
 
   return {
     // Spatial

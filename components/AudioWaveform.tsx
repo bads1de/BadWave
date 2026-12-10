@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState, memo } from "react";
+import React, { useEffect, useRef, memo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import useAudioWaveStore from "@/hooks/audio/useAudioWave";
+import useLatestRef from "@/hooks/utils/useLatestRef";
 
 /**
  * オーディオ波形コンポーネントのプロパティ型定義
@@ -33,11 +34,7 @@ const AudioWaveform = ({
   // キャンバスとアニメーションの参照
   const canvasRef = useRef<HTMLCanvasElement>(null); // 波形描画用キャンバスの参照
   const animationRef = useRef<number | undefined>(undefined); // アニメーションフレームIDの参照
-
-  // 状態管理
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 }); // マウス位置
-  const [isTransitioning, setIsTransitioning] = useState(false); // トランジション中かどうか
-  const [hasPlaybackStarted, setHasPlaybackStarted] = useState(false); // 再生が開始されたかどうか
+  const mousePositionRef = useRef({ x: 0, y: 0 }); // マウス位置（60fps描画ループから最新値を参照）
 
   const {
     analyser,
@@ -52,29 +49,17 @@ const AudioWaveform = ({
     setIsEnded,
   } = useAudioWaveStore();
 
-  // 再生状態はZustandストアで一元管理（useAudioWaveStore.isPlaying）
+  const analyserRef = useLatestRef(analyser);
+  const currentTimeRef = useLatestRef(currentTime);
+  const durationRef = useLatestRef(duration);
+  const isPlayingRef = useLatestRef(isPlaying);
+  const primaryColorRef = useLatestRef(primaryColor);
+  const secondaryColorRef = useLatestRef(secondaryColor);
 
-  /**
-   * 再生状態が変化したときの処理
-   * 再生が開始されたら再生開始フラグをセット
-   */
+  // 再生終了時に親へ通知
   useEffect(() => {
-    if (isPlaying) {
-      setHasPlaybackStarted(true);
-      setIsEnded(false); // 再生が開始されたら終了フラグをリセット
-    }
-  }, [isPlaying, setIsEnded]);
-
-  /**
-   * 再生終了状態が変化したときの処理
-   * 再生が終了したら再生開始フラグをリセットし、コールバックを呼び出す
-   */
-  useEffect(() => {
-    if (isEnded) {
-      setHasPlaybackStarted(false);
-
-      // 親コンポーネントに再生終了を通知
-      if (onEnded) onEnded();
+    if (isEnded && onEnded) {
+      onEnded();
     }
   }, [isEnded, onEnded]);
 
@@ -90,39 +75,18 @@ const AudioWaveform = ({
   }, [songId, initializeAudio, audioUrl, cleanup]);
 
   /**
-   * 再生状態が変化したときの描画処理
-   * 再生中は波形を描画し、停止時はアニメーションをキャンセル
-   */
-  useEffect(() => {
-    if (isPlaying) {
-      setIsTransitioning(false);
-      // 再生開始時に必ず波形を描画開始
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-      draw();
-    } else {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying]);
-
-  /**
    * マウス移動時のハンドラー
-   * キャンバス上のマウス位置を計算して状態を更新
-   * これによりマウス位置に応じたインタラクティブな波形表示が可能に
+   * キャンバス上のマウス位置を計算してRefを更新（再レンダリングを起こさない）
    */
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const rect = canvas.getBoundingClientRect();
-    setMousePosition({
+    mousePositionRef.current = {
       x: e.clientX - rect.left,
       y: e.clientY - rect.top,
-    });
+    };
   };
 
   /**
@@ -131,14 +95,12 @@ const AudioWaveform = ({
    */
   const handleExitComplete = async () => {
     if (isEnded) {
-      console.log("Animation exit complete, resetting audio");
       // オーディオをリセットして再初期化
       cleanup();
       await initializeAudio(audioUrl, songId);
 
       // 状態をリセット
       setIsEnded(false);
-      setHasPlaybackStarted(false);
 
       // キャンバスのアニメーションをリセット
       if (animationRef.current) {
@@ -149,132 +111,146 @@ const AudioWaveform = ({
   };
 
   /**
-   * オーディオ波形を描画する関数
-   * 周波数データを取得し、キャンバスに視覚的な波形を描画します
+   * 再生状態またはアナライザーが変化したときの描画制御（最新値はRef経由で参照しstale closureを防ぐ）
    */
-  const draw = () => {
-    // キャンバスとアナライザーが存在しない場合は処理を中止
-    if (!canvasRef.current || !analyser) return;
-
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    // 周波数データを取得
-    const bufferLength = analyser.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
-    analyser.getByteFrequencyData(dataArray);
-
-    // キャンバスをクリア
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // サイバーパンクな背景グリッドを描画
-    ctx.strokeStyle = "rgba(0, 255, 255, 0.05)";
-    ctx.lineWidth = 1;
-    const gridSize = 30;
-    for (let i = 0; i < canvas.width; i += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, canvas.height);
-      ctx.stroke();
-    }
-    for (let i = 0; i < canvas.height; i += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(canvas.width, i);
-      ctx.stroke();
+  useEffect(() => {
+    if (!isPlaying || !analyser) {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = undefined;
+      }
+      return;
     }
 
-    // 背景グラデーションを設定
-    const bgGradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
-    bgGradient.addColorStop(0, "rgba(10, 10, 15, 0.9)");
-    bgGradient.addColorStop(1, "rgba(10, 10, 15, 0.7)");
-    ctx.fillStyle = bgGradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const draw = () => {
+      const canvas = canvasRef.current;
+      const currentAnalyser = analyserRef.current;
+      if (!canvas || !currentAnalyser) return;
 
-    // 波形の描画パラメータを設定
-    const centerY = canvas.height / 2; // キャンバスの垂直中心
-    const barWidth = (canvas.width / bufferLength) * 2; // 各バーの幅
-    let x = 0; // 描画開始位置
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
 
-    // 各周波数バンドに対して波形バーを描画
-    for (let i = 0; i < bufferLength; i++) {
-      // 周波数の強さに基づいてバーの高さを計算
-      const barHeight = (dataArray[i] / 255) * (canvas.height / 2);
+      const currentPrimaryColor = primaryColorRef.current;
+      const currentSecondaryColor = secondaryColorRef.current;
+      const currentDuration = durationRef.current;
+      const playing = isPlayingRef.current;
 
-      // マウス位置に基づいてインタラクティブな効果を追加
-      const distanceFromMouse = Math.abs(x - mousePosition.x);
-      const heightMultiplier = Math.max(
-        1,
-        1.5 - distanceFromMouse / (canvas.width / 4)
-      );
-      const adjustedHeight = barHeight * heightMultiplier;
+      // 周波数データを取得
+      const bufferLength = currentAnalyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+      currentAnalyser.getByteFrequencyData(dataArray);
 
-      // バーのグラデーションを作成
-      const gradient = ctx.createLinearGradient(
-        x,
-        centerY - adjustedHeight,
-        x,
-        centerY + adjustedHeight
-      );
-      gradient.addColorStop(0, primaryColor);
-      gradient.addColorStop(0.5, secondaryColor);
-      gradient.addColorStop(1, primaryColor);
+      // キャンバスをクリア
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // 上部のバーを描画（中心から上）
-      ctx.beginPath();
-      ctx.fillStyle = gradient;
-      ctx.moveTo(x, centerY - adjustedHeight);
-      ctx.lineTo(x + barWidth, centerY - adjustedHeight);
-      ctx.lineTo(x + barWidth, centerY);
-      ctx.lineTo(x, centerY);
-      ctx.closePath();
-      ctx.fill();
+      // サイバーパンクな背景グリッドを描画
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(0, 255, 255, 0.05)";
+      ctx.lineWidth = 1;
+      const gridSize = 30;
+      for (let i = 0; i < canvas.width; i += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, canvas.height);
+        ctx.stroke();
+      }
+      for (let i = 0; i < canvas.height; i += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(canvas.width, i);
+        ctx.stroke();
+      }
 
-      // 下部のバーを描画（中心から下）
-      ctx.beginPath();
-      ctx.fillStyle = gradient;
-      ctx.moveTo(x, centerY);
-      ctx.lineTo(x + barWidth, centerY);
-      ctx.lineTo(x + barWidth, centerY + adjustedHeight);
-      ctx.lineTo(x, centerY + adjustedHeight);
-      ctx.closePath();
-      ctx.fill();
+      // 背景グラデーションを設定
+      const bgGradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
+      bgGradient.addColorStop(0, "rgba(10, 10, 15, 0.9)");
+      bgGradient.addColorStop(1, "rgba(10, 10, 15, 0.7)");
+      ctx.fillStyle = bgGradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // グロー効果を追加
-      ctx.shadowBlur = isPlaying ? 15 : 0;
-      ctx.shadowColor = primaryColor;
+      // 共通バー用グラデーションを作成（ループ外で1回生成）
+      const centerY = canvas.height / 2; // キャンバスの垂直中心
+      const barWidth = (canvas.width / bufferLength) * 2; // 各バーの幅
+      const barGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      barGradient.addColorStop(0, currentPrimaryColor);
+      barGradient.addColorStop(0.5, currentSecondaryColor);
+      barGradient.addColorStop(1, currentPrimaryColor);
+      ctx.fillStyle = barGradient;
+      ctx.shadowBlur = playing ? 15 : 0;
+      ctx.shadowColor = currentPrimaryColor;
 
-      // 次のバーの位置に移動
-      x += barWidth + 1;
+      let x = 0; // 描画開始位置
+      const mouseX = mousePositionRef.current.x;
+
+      // 各周波数バンドに対して波形バーを描画
+      for (let i = 0; i < bufferLength; i++) {
+        const barHeight = (dataArray[i] / 255) * (canvas.height / 2);
+
+        // マウス位置に基づいてインタラクティブな効果を追加
+        const distanceFromMouse = Math.abs(x - mouseX);
+        const heightMultiplier = Math.max(
+          1,
+          1.5 - distanceFromMouse / (canvas.width / 4)
+        );
+        const adjustedHeight = barHeight * heightMultiplier;
+
+        // 上部・下部のバーを描画
+        ctx.fillRect(x, centerY - adjustedHeight, barWidth, adjustedHeight);
+        ctx.fillRect(x, centerY, barWidth, adjustedHeight);
+
+        x += barWidth + 1;
+      }
+
+      // 再生進捗バーを描画
+      if (currentDuration > 0) {
+        const progress = Math.min(1, Math.max(0, currentTimeRef.current / currentDuration));
+
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = currentSecondaryColor;
+
+        ctx.beginPath();
+        ctx.strokeStyle = currentSecondaryColor;
+        ctx.lineWidth = 3;
+
+        // グリッチ風の進捗バー
+        const glitchOffset = playing ? (Math.random() > 0.95 ? (Math.random() - 0.5) * 4 : 0) : 0;
+        ctx.moveTo(0, canvas.height - 5 + glitchOffset);
+        ctx.lineTo(canvas.width * progress, canvas.height - 5 + glitchOffset);
+        ctx.stroke();
+      }
+
+      // スキャンライン（走査線）のエフェクト
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.1)";
+      for (let i = 0; i < canvas.height; i += 4) {
+        ctx.fillRect(0, i, canvas.width, 1);
+      }
+
+      // アニメーションフレームを要求して連続的に描画
+      animationRef.current = requestAnimationFrame(draw);
+    };
+
+    if (animationRef.current) {
+      cancelAnimationFrame(animationRef.current);
     }
+    draw();
 
-    // 再生進捗バーを描画
-    const progress = currentTime / duration;
-    
-    // 進捗バーのグロー
-    ctx.shadowBlur = 20;
-    ctx.shadowColor = secondaryColor;
-    
-    ctx.beginPath();
-    ctx.strokeStyle = secondaryColor;
-    ctx.lineWidth = 3;
-    
-    // グリッチ風の進捗バー
-    const glitchOffset = isPlaying ? (Math.random() > 0.95 ? (Math.random() - 0.5) * 4 : 0) : 0;
-    ctx.moveTo(0, canvas.height - 5 + glitchOffset);
-    ctx.lineTo(canvas.width * progress, canvas.height - 5 + glitchOffset);
-    ctx.stroke();
-
-    // スキャンライン（走査線）のエフェクト
-    ctx.fillStyle = "rgba(0, 0, 0, 0.1)";
-    for (let i = 0; i < canvas.height; i += 4) {
-      ctx.fillRect(0, i, canvas.width, 1);
-    }
-
-    // アニメーションフレームを要求して連続的に描画
-    animationRef.current = requestAnimationFrame(draw);
-  };
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = undefined;
+      }
+    };
+  }, [
+    isPlaying,
+    analyser,
+    analyserRef,
+    currentTimeRef,
+    durationRef,
+    isPlayingRef,
+    primaryColorRef,
+    secondaryColorRef,
+  ]);
 
   /**
    * コンポーネントのレンダリング
@@ -285,7 +261,7 @@ const AudioWaveform = ({
       {/* アニメーション付きのコンテンツ切り替え */}
       <AnimatePresence mode="wait" onExitComplete={handleExitComplete}>
         {/* 再生終了時はカバー画像を表示 */}
-        {isEnded && !hasPlaybackStarted ? (
+        {isEnded && !isPlaying ? (
           <motion.div
             key="image"
             initial={{ opacity: 0, scale: 1.1 }}
@@ -317,18 +293,17 @@ const AudioWaveform = ({
               ref={canvasRef}
               width={1000}
               height={200}
-              className={`w-full h-full cursor-pointer transition-all duration-500 ${
-                isTransitioning ? "opacity-0" : "opacity-100"
-              }`}
+              className="w-full h-full cursor-pointer transition-all duration-500 opacity-100"
               onClick={() => {
+                if (onPlayPause) {
+                  onPlayPause();
+                  return;
+                }
                 if (isPlaying) {
                   pause();
                 } else {
-                  setHasPlaybackStarted(true);
                   play();
                 }
-                // 親コンポーネントに再生/一時停止を通知
-                if (onPlayPause) onPlayPause();
               }} // クリックで再生/一時停止切り替え
               onMouseMove={handleMouseMove} // マウス移動でインタラクティブな効果
             />
@@ -340,14 +315,4 @@ const AudioWaveform = ({
 };
 
 // メモ化されたコンポーネントをエクスポート
-// パフォーマンスが重要なコンポーネントなのでメモ化する
-export default memo(AudioWaveform, (prevProps, nextProps) => {
-  // カスタム比較関数 - 必要な変更がある場合のみ再レンダリング
-  // isPlayingはZustandストアで管理されるため、props比較から除外
-  return (
-    prevProps.audioUrl === nextProps.audioUrl &&
-    prevProps.songId === nextProps.songId &&
-    prevProps.primaryColor === nextProps.primaryColor &&
-    prevProps.secondaryColor === nextProps.secondaryColor
-  );
-});
+export default memo(AudioWaveform);

@@ -9,13 +9,12 @@ import usePlaybackStateStore from "@/hooks/stores/usePlaybackStateStore";
  * アプリ起動時に前回の再生位置から曲を再開できるようにする
  */
 const PlaybackStateProvider = ({ children }: { children: React.ReactNode }) => {
-  const player = usePlayer();
-  const {
-    songId: savedSongId,
-    playlist: savedPlaylist,
-    hasHydrated,
-    setIsRestoring,
-  } = usePlaybackStateStore();
+  const setId = usePlayer((state) => state.setId);
+  const setIds = usePlayer((state) => state.setIds);
+  const savedSongId = usePlaybackStateStore((state) => state.songId);
+  const savedPlaylist = usePlaybackStateStore((state) => state.playlist);
+  const hasHydrated = usePlaybackStateStore((state) => state.hasHydrated);
+  const setIsRestoring = usePlaybackStateStore((state) => state.setIsRestoring);
   const hasRestoredRef = useRef(false);
 
   useEffect(() => {
@@ -32,15 +31,15 @@ const PlaybackStateProvider = ({ children }: { children: React.ReactNode }) => {
 
       // プレイリストを復元
       if (savedPlaylist.length > 0) {
-        player.setIds(savedPlaylist);
+        setIds(savedPlaylist);
       }
 
       // 曲IDを設定（これによりプレイヤーが表示される）
-      player.setId(savedSongId);
+      setId(savedSongId);
 
       hasRestoredRef.current = true;
     }
-  }, [hasHydrated, savedSongId, savedPlaylist, player, setIsRestoring]);
+  }, [hasHydrated, savedSongId, savedPlaylist, setId, setIds, setIsRestoring]);
 
   return <>{children}</>;
 };

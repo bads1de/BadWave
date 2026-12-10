@@ -1,6 +1,7 @@
-import { render } from "@testing-library/react";
+import { render, fireEvent } from "@testing-library/react";
 import type { ReactNode } from "react";
 import AudioWaveform from "@/components/AudioWaveform";
+import useAudioWaveStore from "@/hooks/audio/useAudioWave";
 
 jest.mock("@/libs/audio/AudioEngine", () => {
   const mockAnalyser = {
@@ -99,6 +100,9 @@ beforeEach(() => {
     transform: jest.fn(),
     rect: jest.fn(),
     clip: jest.fn(),
+    createLinearGradient: jest.fn(() => ({
+      addColorStop: jest.fn(),
+    })),
     canvas: { width: 300, height: 100 },
   } as unknown as CanvasRenderingContext2D;
 
@@ -129,5 +133,43 @@ describe("components/AudioWaveform", () => {
     render(<AudioWaveform {...defaultProps} />);
     const canvas = document.querySelector("canvas");
     expect(canvas).toBeInTheDocument();
+  });
+
+  it("canvasクリック時にonPlayPauseのみを呼び出し二重トグルしない", () => {
+    const onPlayPause = jest.fn();
+    const playSpy = jest.fn().mockResolvedValue(undefined);
+    const pauseSpy = jest.fn();
+    useAudioWaveStore.setState({
+      play: playSpy,
+      pause: pauseSpy,
+      isPlaying: false,
+    });
+
+    render(<AudioWaveform {...defaultProps} onPlayPause={onPlayPause} />);
+    const canvas = document.querySelector("canvas")!;
+    fireEvent.click(canvas);
+
+    expect(onPlayPause).toHaveBeenCalledTimes(1);
+    expect(playSpy).not.toHaveBeenCalled();
+    expect(pauseSpy).not.toHaveBeenCalled();
+  });
+
+  it("アンマウント時にcancelAnimationFrameで描画ループを停止する", () => {
+    const rafSpy = jest.spyOn(window, "requestAnimationFrame").mockReturnValue(123);
+    const cafSpy = jest.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    useAudioWaveStore.setState({
+      isPlaying: true,
+      analyser: {
+        frequencyBinCount: 32,
+        getByteFrequencyData: jest.fn(),
+      } as unknown as AnalyserNode,
+    });
+    const { unmount } = render(<AudioWaveform {...defaultProps} />);
+    unmount();
+
+    expect(cafSpy).toHaveBeenCalled();
+    rafSpy.mockRestore();
+    cafSpy.mockRestore();
   });
 });

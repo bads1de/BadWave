@@ -38,17 +38,25 @@ const SongContent: React.FC<SongContentProps> = memo(({ songId }) => {
   } | null>(null);
   const [audioWaveformKey, setAudioWaveformKey] = useState(0);
 
+  const {
+    isPlaying,
+    play,
+    pause,
+    currentSongId,
+    initializeAudio,
+    duration: waveDuration,
+  } = useAudioWaveStore();
+
   const duration =
-    loadedDuration && loadedDuration.path === song?.song_path
-      ? loadedDuration.value
-      : "";
+    currentSongId === songId && waveDuration > 0
+      ? formatTime(waveDuration)
+      : loadedDuration && loadedDuration.path === song?.song_path
+        ? loadedDuration.value
+        : "";
 
   const genres = useMemo(() => parseGenres(song?.genre), [song?.genre]);
 
   const { songGenres } = useGetSongsByGenres(genres, songId);
-
-  const { isPlaying, play, pause, currentSongId, initializeAudio } =
-    useAudioWaveStore();
 
   // カラースキームから波形の色を取得
   const { getColorScheme, hasHydrated } = useColorSchemeStore();
@@ -85,7 +93,7 @@ const SongContent: React.FC<SongContentProps> = memo(({ songId }) => {
   };
 
   useEffect(() => {
-    if (!song?.song_path) {
+    if (!song?.song_path || (currentSongId === songId && waveDuration > 0)) {
       return;
     }
 
@@ -112,7 +120,7 @@ const SongContent: React.FC<SongContentProps> = memo(({ songId }) => {
       audio.removeAttribute("src");
       audio.load();
     };
-  }, [song?.song_path]);
+  }, [song?.song_path, currentSongId, songId, waveDuration]);
 
   const handleDownloadClick = async () => {
     setIsLoading(true);
@@ -124,9 +132,9 @@ const SongContent: React.FC<SongContentProps> = memo(({ songId }) => {
     setIsLoading(false);
   };
 
-  const copyLyricsToClipboard = () => {
+  const copyLyricsToClipboard = async () => {
     try {
-      navigator.clipboard.writeText(song?.lyrics || "");
+      await navigator.clipboard.writeText(song?.lyrics || "");
       toast.success("Lyrics copied to clipboard!");
     } catch {
       toast.error(ERROR_MESSAGES.COPY_LYRICS_FAILED);

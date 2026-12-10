@@ -14,6 +14,14 @@ interface AudioErrorHandlerOptions {
 export function createAudioErrorHandler(options: AudioErrorHandlerOptions) {
   const { maxConsecutiveErrors, skipDelayMs, setIsPlaying, onPlayNext } = options;
   let consecutiveErrors = 0;
+  let skipTimerId: ReturnType<typeof setTimeout> | null = null;
+
+  const clearPendingTimer = () => {
+    if (skipTimerId !== null) {
+      clearTimeout(skipTimerId);
+      skipTimerId = null;
+    }
+  };
 
   return {
     handleError() {
@@ -22,10 +30,13 @@ export function createAudioErrorHandler(options: AudioErrorHandlerOptions) {
 
       if (consecutiveErrors < maxConsecutiveErrors) {
         // まだ閾値未満 → 次曲にスキップ
-        setTimeout(() => {
+        clearPendingTimer();
+        skipTimerId = setTimeout(() => {
+          skipTimerId = null;
           onPlayNext();
         }, skipDelayMs);
       } else {
+        clearPendingTimer();
         // 閾値到達 → 停止してトースト通知
         toast.error("連続して再生エラーが発生しました。ファイルが移動・削除された可能性があります。", {
           duration: 5000,
@@ -39,7 +50,12 @@ export function createAudioErrorHandler(options: AudioErrorHandlerOptions) {
     },
 
     resetErrors() {
+      clearPendingTimer();
       consecutiveErrors = 0;
+    },
+
+    cleanup() {
+      clearPendingTimer();
     },
 
     getErrorCount() {

@@ -18,6 +18,7 @@ interface AudioWaveState {
   analyser: AnalyserNode | null;
   audioElement: HTMLAudioElement | null;
   source: MediaElementAudioSourceNode | null;
+  cleanupListeners: (() => void) | null;
   currentTime: number;
   duration: number;
   isPlaying: boolean;
@@ -60,6 +61,7 @@ const useAudioWaveStore = create<AudioWaveState>((set, get) => ({
   analyser: null,
   audioElement: null,
   source: null,
+  cleanupListeners: null,
   currentTime: 0,
   duration: 0,
   isPlaying: false,
@@ -83,15 +85,18 @@ const useAudioWaveStore = create<AudioWaveState>((set, get) => ({
     }
 
     // 新しいAudioContextを作成
-    const audioContext = new (window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    const AudioContextConstructor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const audioContext = new AudioContextConstructor();
     const analyser = audioContext.createAnalyser();
     analyser.fftSize = 512;
 
-    // オーディオ要素を作成して設定
-    const audioElement = new Audio(audioUrl);
+    // オーディオ要素を作成して設定（crossOrigin は src 設定前に指定）
+    const audioElement = new Audio();
     audioElement.crossOrigin = "anonymous";
     audioElement.volume = 0.1;
+    audioElement.src = audioUrl;
 
     // オーディオノードを接続
     const source = audioContext.createMediaElementSource(audioElement);
@@ -99,20 +104,35 @@ const useAudioWaveStore = create<AudioWaveState>((set, get) => ({
     analyser.connect(audioContext.destination);
 
     // イベントリスナーを設定
-    // 再生時間が更新されたときのイベントリスナー
-    audioElement.addEventListener("timeupdate", () => {
+    const handleTimeUpdate = () => {
       set({ currentTime: audioElement.currentTime });
-    });
-
-    // メタデータが読み込まれたときのイベントリスナー
-    audioElement.addEventListener("loadedmetadata", () => {
+    };
+    const handleLoadedMetadata = () => {
       set({ duration: audioElement.duration });
-    });
-
-    // 再生が終了したときのイベントリスナー
-    audioElement.addEventListener("ended", () => {
+    };
+    const handleEnded = () => {
       set({ isPlaying: false, isEnded: true });
-    });
+    };
+    const handlePlay = () => {
+      set({ isPlaying: true, isEnded: false });
+    };
+    const handlePause = () => {
+      set({ isPlaying: false });
+    };
+
+    audioElement.addEventListener("timeupdate", handleTimeUpdate);
+    audioElement.addEventListener("loadedmetadata", handleLoadedMetadata);
+    audioElement.addEventListener("ended", handleEnded);
+    audioElement.addEventListener("play", handlePlay);
+    audioElement.addEventListener("pause", handlePause);
+
+    const cleanupListeners = () => {
+      audioElement.removeEventListener("timeupdate", handleTimeUpdate);
+      audioElement.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      audioElement.removeEventListener("ended", handleEnded);
+      audioElement.removeEventListener("play", handlePlay);
+      audioElement.removeEventListener("pause", handlePause);
+    };
 
     // 状態を更新
     set({
@@ -120,6 +140,7 @@ const useAudioWaveStore = create<AudioWaveState>((set, get) => ({
       analyser,
       audioElement,
       source,
+      cleanupListeners,
       currentSongId: songId,
       audioUrl,
       isEnded: false,
@@ -171,6 +192,11 @@ const useAudioWaveStore = create<AudioWaveState>((set, get) => ({
           });
         }
 
+        // 待機中に cleanup() された場合は再生しない
+        if (get().audioElement !== audioElement) {
+          return;
+        }
+
         await audioElement.play();
         set({ isPlaying: true, isEnded: false });
       } catch (error) {
@@ -215,14 +241,26 @@ const useAudioWaveStore = create<AudioWaveState>((set, get) => ({
   cleanup: () => {
     const state = get();
 
+    if (state.cleanupListeners) {
+      state.cleanupListeners();
+    }
+
     if (state.audioElement) {
       state.audioElement.pause();
       state.audioElement.src = "";
       state.audioElement.load();
     }
 
-    if (state.audioContext) {
-      state.audioContext.close();
+    if (state.source) {
+      try {
+        state.source.disconnect();
+      } catch {
+        // 既に切断済みの場合は無視
+      }
+    }
+
+    if (state.audioContext && state.audioContext.state !== "closed") {
+      Promise.resolve(state.audioContext.close()).catch(() => {});
     }
     // すべての状態をリセット
     set({
@@ -230,6 +268,7 @@ const useAudioWaveStore = create<AudioWaveState>((set, get) => ({
       analyser: null,
       audioElement: null,
       source: null,
+      cleanupListeners: null,
       currentTime: 0,
       duration: 0,
       isPlaying: false,

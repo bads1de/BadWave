@@ -1,6 +1,7 @@
 import { renderHook, act } from "@testing-library/react";
 import { useAudioControl } from "@/hooks/audio/useAudioControl";
 import { globalAudioPlayerRef } from "@/hooks/audio/useAudioWave";
+import { AudioEngine } from "@/libs/audio/AudioEngine";
 
 describe("useAudioControl", () => {
   beforeEach(() => {
@@ -58,5 +59,21 @@ describe("useAudioControl", () => {
         result.current.stopMainPlayer();
       });
     }).not.toThrow();
+  });
+
+  it("should pause AudioEngine.audio even if mainPlayerAudioRef is null (e.g. Pulse navigation cleanup race)", () => {
+    const mockEnginePause = jest.fn();
+    const spy = jest.spyOn(AudioEngine, "getInstance").mockReturnValue({
+      audio: { pause: mockEnginePause } as unknown as HTMLAudioElement,
+    } as unknown as AudioEngine);
+
+    const { result } = renderHook(() => useAudioControl());
+
+    act(() => {
+      result.current.stopMainPlayer();
+    });
+
+    expect(mockEnginePause).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   });
 });

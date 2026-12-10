@@ -1,6 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+function shuffleArray(source: string[]): string[] {
+  const result = [...source];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
 interface PlayerStore {
   ids: string[];
   activeId?: string;
@@ -49,31 +57,24 @@ const usePlayer = create<PlayerStore>()(
       shuffledIds: [],
       isLoading: false,
       setId: (id: string) => set({ activeId: id }),
-      setIds: (ids: string[]) => set({ ids }),
+      setIds: (ids: string[]) =>
+        set((state) => ({
+          ids,
+          shuffledIds: state.isShuffling ? shuffleArray(ids) : state.shuffledIds,
+        })),
       toggleRepeat: () => set((state) => ({ isRepeating: !state.isRepeating })),
       toggleShuffle: () =>
-        set((state) => {
-          const newShuffledIds = [...state.ids];
-          if (!state.isShuffling) {
-            for (let i = newShuffledIds.length - 1; i > 0; i--) {
-              const j = Math.floor(Math.random() * (i + 1));
-              [newShuffledIds[i], newShuffledIds[j]] = [
-                newShuffledIds[j],
-                newShuffledIds[i],
-              ];
-            }
-          }
-          return {
-            isShuffling: !state.isShuffling,
-            shuffledIds: newShuffledIds,
-          };
-        }),
+        set((state) => ({
+          isShuffling: !state.isShuffling,
+          shuffledIds: !state.isShuffling ? shuffleArray(state.ids) : [...state.ids],
+        })),
       reset: () =>
         set({
           ids: [],
           activeId: undefined,
           isRepeating: false,
           isShuffling: false,
+          shuffledIds: [],
           isLoading: false,
         }),
       getNextSongId: () => {

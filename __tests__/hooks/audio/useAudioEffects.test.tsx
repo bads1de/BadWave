@@ -6,6 +6,7 @@ import useAudioEffects from "@/hooks/audio/useAudioEffects";
 import useEffectStore from "@/hooks/stores/useEffectStore";
 import useSpatialStore from "@/hooks/stores/useSpatialStore";
 import usePlaybackRateStore from "@/hooks/stores/usePlaybackRateStore";
+import useNightCoreStore from "@/hooks/stores/useNightCoreStore";
 
 // AudioEngine Mock
 const mockSetPreservesPitch = jest.fn();
@@ -44,6 +45,7 @@ describe("useAudioEffects", () => {
       });
       useSpatialStore.setState({ isSpatialEnabled: false });
       usePlaybackRateStore.setState({ rate: 1.0 });
+      useNightCoreStore.setState({ isEnabled: false });
     });
     mockEngineState.isInitialized = true;
   });
@@ -177,6 +179,18 @@ describe("useAudioEffects", () => {
         result.current.toggle8DAudio();
       });
       expect(mockSet8DAudioMode).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("NightCore pitch control", () => {
+    it("should disable preservesPitch when NightCore is enabled", () => {
+      renderHook(() => useAudioEffects());
+
+      act(() => {
+        useNightCoreStore.setState({ isEnabled: true });
+      });
+
+      expect(mockSetPreservesPitch).toHaveBeenCalledWith(false);
     });
   });
 });

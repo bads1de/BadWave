@@ -11,6 +11,7 @@ let mockLinearRampToValueAtTime = jest.fn();
 let mockExponentialRampToValueAtTime = jest.fn();
 const mockSetTargetAtTime = jest.fn();
 const mockCancelScheduledValues = jest.fn();
+const mockSetValueAtTime = jest.fn();
 
 const createMockAudioNode = () => ({
   connect: mockConnect,
@@ -21,6 +22,7 @@ const createMockAudioNode = () => ({
     exponentialRampToValueAtTime: mockExponentialRampToValueAtTime,
     setTargetAtTime: mockSetTargetAtTime,
     cancelScheduledValues: mockCancelScheduledValues,
+    setValueAtTime: mockSetValueAtTime,
   },
   frequency: {
     value: 0,
@@ -28,6 +30,7 @@ const createMockAudioNode = () => ({
     exponentialRampToValueAtTime: mockExponentialRampToValueAtTime,
     setTargetAtTime: mockSetTargetAtTime,
     cancelScheduledValues: mockCancelScheduledValues,
+    setValueAtTime: mockSetValueAtTime,
   },
   pan: {
     value: 0,
@@ -55,6 +58,8 @@ interface MockAudioContext {
   sampleRate: number;
   state: string;
   resume: jest.Mock;
+  close: jest.Mock;
+  destination: Record<string, unknown>;
 }
 
 let mockAudioContext: MockAudioContext;
@@ -78,6 +83,7 @@ function resetMocks() {
       ...createMockAudioNode(),
       type: "sine",
       start: jest.fn(),
+      stop: jest.fn(),
     })),
     createBuffer: jest.fn(() => ({
       getChannelData: jest.fn(() => new Float32Array(100)),
@@ -86,6 +92,8 @@ function resetMocks() {
     sampleRate: 44100,
     state: "suspended",
     resume: jest.fn(),
+    close: jest.fn().mockResolvedValue(undefined),
+    destination: {},
   };
 }
 
@@ -364,6 +372,45 @@ describe("AudioEngine", () => {
       engine.bassBoostFilter = null;
       // Should not throw
       engine.setBassBoostMode(true);
+    });
+  });
+
+  describe("Web Audio safety, routing, lifecycle & subscribeInitialized", () => {
+    it("initializes retroHighPass frequency above 0 (10Hz) for exponentialRamp safety", () => {
+      engine.initialize();
+      expect(engine.retroHighPass?.frequency.value).toBe(10);
+    });
+
+    it("anchors ramps with cancelScheduledValues and setValueAtTime", () => {
+      engine.initialize();
+      jest.clearAllMocks();
+
+      engine.setRetroMode(true);
+      expect(mockCancelScheduledValues).toHaveBeenCalled();
+      expect(mockSetValueAtTime).toHaveBeenCalled();
+      expect(mockExponentialRampToValueAtTime).toHaveBeenCalledWith(400, expect.any(Number));
+    });
+
+    it("routes convolver into master gainNode instead of bypassing to destination", () => {
+      engine.initialize();
+      expect(engine.convolver?.connect).toHaveBeenCalledWith(engine.gainNode);
+    });
+
+    it("notifies subscribeInitialized listeners on initialize", () => {
+      const listener = jest.fn();
+      const unsubscribe = engine.subscribeInitialized(listener);
+
+      engine.initialize();
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      unsubscribe();
+    });
+
+    it("disposes AudioContext and resets isInitialized", async () => {
+      engine.initialize();
+      await engine.dispose();
+      expect(engine.isInitialized).toBe(false);
+      expect(engine.context).toBeNull();
     });
   });
 });
