@@ -92,6 +92,29 @@ describe("actions/r2", () => {
       expect(result.success).toBe(false);
       expect(result.error).toBe("ファイルのサイズが50MBを超えています");
     });
+    it("fails if bucket name is invalid before calling s3Client.send", async () => {
+      (requireAdmin as jest.Mock).mockResolvedValue(true);
+
+      const file = {
+        name: "test.mp3",
+        type: "audio/mpeg",
+        size: 1024,
+        arrayBuffer: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
+      } as unknown as File;
+
+      const formData = new FormData();
+      formData.get = jest.fn((key: string) => {
+        if (key === "file") return file;
+        if (key === "bucketName") return "invalid-bucket";
+        return null;
+      });
+
+      const result = await uploadFileToR2(formData);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("不正なバケット名です");
+      expect(s3Client.send).not.toHaveBeenCalled();
+    });
   });
 
   describe("deleteFileFromR2", () => {
@@ -113,6 +136,25 @@ describe("actions/r2", () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toBe("バケット名とファイルパスは必須です");
+    });
+
+    it("fails if bucket name is invalid", async () => {
+      (requireAdmin as jest.Mock).mockResolvedValue(true);
+
+      const result = await deleteFileFromR2("invalid" as never, "file-key");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("不正なバケット名です");
+      expect(s3Client.send).not.toHaveBeenCalled();
+    });
+
+    it("fails if filePath contains path traversal or separators", async () => {
+      (requireAdmin as jest.Mock).mockResolvedValue(true);
+
+      const result = await deleteFileFromR2("song", "../secret.mp3");
+
+      expect(result.success).toBe(false);
+      expect(s3Client.send).not.toHaveBeenCalled();
     });
   });
 });

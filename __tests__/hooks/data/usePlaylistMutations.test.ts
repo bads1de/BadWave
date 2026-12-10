@@ -157,5 +157,18 @@ describe("hooks/data/usePlaylistMutations", () => {
       expect(from).toHaveBeenCalledWith("playlists");
       expect(mocks.mockDelete).toHaveBeenCalledTimes(2);
     });
+
+    it("should throw error when playlist delete fails", async () => {
+      const { from } = createMockSupabase({ shouldFail: true });
+      (createClient as jest.Mock).mockReturnValue({ from });
+
+      const { result } = renderHookWithQueryClient(() =>
+        useDeletePlaylist()
+      );
+
+      await expect(
+        result.current.mutateAsync({ playlistId: "playlist-1" })
+      ).rejects.toThrow("DB Error");
+    });
   });
 });

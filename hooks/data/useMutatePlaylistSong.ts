@@ -69,6 +69,9 @@ const useMutatePlaylistSong = () => {
     onSuccess: (_data, { playlistId }) => {
       queryClient.invalidateQueries({ queryKey: playlistSongsKey(playlistId) });
       queryClient.invalidateQueries({ queryKey: PLAYLISTS_QUERY_KEY });
+      queryClient.invalidateQueries({
+        queryKey: [CACHED_QUERIES.playlistSongStatus],
+      });
       toast.success("プレイリストから曲が削除されました！");
       router.refresh();
     },
@@ -133,12 +136,21 @@ const useMutatePlaylistSong = () => {
       return { songId, playlistId };
     },
     onMutate: ({ songId, playlistId }) =>
-      applyOptimisticUpdate<Song[]>(
+      applyOptimisticUpdate<Array<Song & { playlist_id?: string }>>(
         queryClient,
         playlistSongsKey(playlistId),
         (old) => [
           ...(old || []),
-          { id: songId, playlist_id: playlistId } as unknown as Song,
+          {
+            id: songId,
+            user_id: user?.id ?? "",
+            author: "",
+            title: "",
+            song_path: "",
+            image_path: "",
+            created_at: "",
+            playlist_id: playlistId,
+          },
         ],
       ),
     onSuccess: (_data, { playlistId }) => {

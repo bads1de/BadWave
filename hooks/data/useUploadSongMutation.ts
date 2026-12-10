@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@/hooks/auth/useUser";
 import { createClient } from "@/libs/supabase/client";
 import { sanitizeTitle } from "@/libs/utils/utils";
+import { deleteFileFromR2 } from "@/actions/r2";
 import { uploadFile } from "@/libs/storage/upload";
 import { requireAdminPermission } from "@/libs/auth/requireAdmin";
 import { serializeGenres } from "@/libs/song/songUtils";
@@ -47,7 +48,6 @@ const useUploadSongMutation = (uploadModal: ModalHook) => {
       await requireAdminPermission();
 
       if (!songFile || !imageFile || !user) {
-        toast.error(ERROR_MESSAGES.REQUIRED_FIELDS);
         throw new Error(ERROR_MESSAGES.REQUIRED_FIELDS);
       }
 
@@ -56,19 +56,30 @@ const useUploadSongMutation = (uploadModal: ModalHook) => {
       const imageFileNamePrefix = `image-${sanitizeTitle(title)}-${uniqueID}`;
 
       // Upload files to R2
-      let songUrl: string | null;
-      let imageUrl: string | null;
+      let songUrl: string | null = null;
+      let imageUrl: string | null = null;
+
+      const rollbackUploaded = async () => {
+        const tasks: Promise<unknown>[] = [];
+        const songKey = songUrl?.split("/").pop();
+        const imageKey = imageUrl?.split("/").pop();
+        if (songKey) tasks.push(deleteFileFromR2("song", songKey));
+        if (imageKey) tasks.push(deleteFileFromR2("image", imageKey));
+        if (tasks.length > 0) {
+          await Promise.allSettled(tasks);
+        }
+      };
 
       try {
         songUrl = await uploadFile(songFile, "song", songFileNamePrefix);
         imageUrl = await uploadFile(imageFile, "image", imageFileNamePrefix);
       } catch {
-        toast.error(ERROR_MESSAGES.UPLOAD_FAILED);
+        await rollbackUploaded();
         throw new Error(ERROR_MESSAGES.UPLOAD_FAILED);
       }
 
       if (!songUrl || !imageUrl) {
-        toast.error(ERROR_MESSAGES.UPLOAD_FAILED);
+        await rollbackUploaded();
         throw new Error(ERROR_MESSAGES.UPLOAD_FAILED);
       }
 
@@ -87,7 +98,7 @@ const useUploadSongMutation = (uploadModal: ModalHook) => {
         });
 
       if (supabaseError) {
-        toast.error(getErrorMessage(supabaseError));
+        await rollbackUploaded();
         throw new Error(getErrorMessage(supabaseError));
       }
 

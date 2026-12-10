@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/hooks/auth/useUser";
 import useUploadSongMutation from "@/hooks/data/useUploadSongMutation";
-import { uploadFileToR2 } from "@/actions/r2";
+import { uploadFileToR2, deleteFileFromR2 } from "@/actions/r2";
 import { createClient } from "@/libs/supabase/client";
 import { createWrapper } from "../../test-utils";
 
@@ -27,6 +27,7 @@ jest.mock("@/hooks/auth/useUser", () => ({
 jest.mock("@/actions/r2", () => ({
   __esModule: true,
   uploadFileToR2: jest.fn(),
+  deleteFileFromR2: jest.fn().mockResolvedValue({ success: true }),
 }));
 
 jest.mock("@/libs/supabase/client", () => ({
@@ -161,7 +162,8 @@ describe("useUploadSongMutation", () => {
       }
     });
 
-    // エラーメッセージが表示されたことを確認
+    // エラーメッセージが1回だけ表示されたことを確認
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith("必須フィールドが未入力です");
 
     // Supabaseのinsertが呼ばれていないことを確認
@@ -242,8 +244,13 @@ describe("useUploadSongMutation", () => {
       }
     });
 
-    // エラーメッセージが表示されたことを確認
+    // エラーメッセージが1回だけ表示されたことを確認
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith("Database error");
+
+    // ロールバックでアップロード済みR2ファイルが削除されたことを確認
+    expect(deleteFileFromR2).toHaveBeenCalledWith("song", "song.mp3");
+    expect(deleteFileFromR2).toHaveBeenCalledWith("image", "image.jpg");
 
     // モーダルが閉じられていないことを確認
     expect(mockUploadModalHook.onClose).not.toHaveBeenCalled();

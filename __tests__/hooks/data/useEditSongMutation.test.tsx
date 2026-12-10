@@ -180,8 +180,13 @@ describe("useEditSongMutation", () => {
     // ファイルアップロードが呼ばれたことを確認
     expect(uploadFileToR2).toHaveBeenCalledTimes(3);
 
-    // 古いファイルの削除が呼ばれたことを確認
+    // 古いファイルの削除がDB更新後に呼ばれたことを確認
     expect(deleteFileFromR2).toHaveBeenCalledTimes(3);
+    const updateOrder = mockSupabaseClient.from().update.mock.invocationCallOrder[0];
+    const deleteOrders = (deleteFileFromR2 as jest.Mock).mock.invocationCallOrder;
+    deleteOrders.forEach((order: number) => {
+      expect(updateOrder).toBeLessThan(order);
+    });
 
     // Supabaseのupdateが呼ばれたことを確認
     expect(mockSupabaseClient.from().update).toHaveBeenCalledWith({
@@ -216,14 +221,15 @@ describe("useEditSongMutation", () => {
       }
     });
 
-    // エラーメッセージが表示されたことを確認
+    // エラーメッセージが1回だけ表示されたことを確認
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith("曲のIDが必要です");
 
     // Supabaseのupdateが呼ばれていないことを確認
     expect(mockSupabaseClient.from().update).not.toHaveBeenCalled();
   });
 
-  it("ファイルアップロードに失敗した場合でも、他のフィールドは更新されること", async () => {
+  it("ファイルアップロードに失敗した場合、中断しDB更新も旧ファイル削除も行わないこと", async () => {
     // ファイルアップロードの失敗をモック
     (uploadFileToR2 as jest.Mock).mockResolvedValue({
       success: false,
@@ -240,30 +246,65 @@ describe("useEditSongMutation", () => {
     });
 
     await act(async () => {
-      await result.current.mutateAsync({
-        id: mockSong.id,
-        title: "Updated Title",
-        author: "Updated Author",
-        lyrics: "Updated Lyrics",
-        genre: ["Pop"],
-        songFile,
-        currentSong: mockSong,
-      });
+      try {
+        await result.current.mutateAsync({
+          id: mockSong.id,
+          title: "Updated Title",
+          author: "Updated Author",
+          lyrics: "Updated Lyrics",
+          genre: ["Pop"],
+          songFile,
+          currentSong: mockSong,
+        });
+      } catch {
+        // エラーが発生することを期待
+      }
     });
 
-    // ファイルアップロードが失敗してもエラーメッセージが表示されること
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith("曲のアップロードに失敗しました");
+    expect(mockSupabaseClient.from().update).not.toHaveBeenCalled();
+    expect(deleteFileFromR2).not.toHaveBeenCalled();
+  });
 
-    // 元のパスが使用されることを確認
-    expect(mockSupabaseClient.from().update).toHaveBeenCalledWith({
-      title: "Updated Title",
-      author: "Updated Author",
-      lyrics: "Updated Lyrics",
-      genre: "Pop",
-      video_path: mockSong.video_path,
-      song_path: mockSong.song_path,
-      image_path: mockSong.image_path,
+  it("Supabaseのupdateに失敗した場合、新規アップロード済みファイルをロールバック削除し旧ファイルは残すこと", async () => {
+    mockSupabaseClient.from.mockReturnValue({
+      update: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          error: { message: "Database error" },
+        }),
+      }),
     });
+
+    const { result } = renderHook(
+      () => useEditSongMutation(mockEditModalHook),
+      { wrapper }
+    );
+
+    const songFile = new File(["song content"], "song.mp3", {
+      type: "audio/mpeg",
+    });
+
+    await act(async () => {
+      try {
+        await result.current.mutateAsync({
+          id: mockSong.id,
+          title: "Updated Title",
+          author: "Updated Author",
+          lyrics: "Updated Lyrics",
+          genre: ["Pop"],
+          songFile,
+          currentSong: mockSong,
+        });
+      } catch {
+        // エラーが発生することを期待
+      }
+    });
+
+    expect(deleteFileFromR2).toHaveBeenCalledTimes(1);
+    expect(deleteFileFromR2).toHaveBeenCalledWith("song", "updated-song.mp3");
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("Database error");
   });
 
   it("Supabaseのupdateに失敗した場合、エラーが発生すること", async () => {

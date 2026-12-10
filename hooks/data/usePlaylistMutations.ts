@@ -135,17 +135,21 @@ export const useDeletePlaylist = () => {
     mutationFn: async ({ playlistId }: DeletePlaylistParams) => {
       if (!user) throw new Error("Unauthorized");
 
-      await supabase
+      const { error: songsError } = await supabase
         .from(TABLES.PLAYLIST_SONGS)
         .delete()
         .eq("playlist_id", playlistId)
         .eq("user_id", user.id);
 
-      await supabase
+      if (songsError) throw songsError;
+
+      const { error: playlistError } = await supabase
         .from(TABLES.PLAYLISTS)
         .delete()
         .eq("id", playlistId)
         .eq("user_id", user.id);
+
+      if (playlistError) throw playlistError;
     },
     onMutate: ({ playlistId }) =>
       applyOptimisticUpdate<Playlist[]>(

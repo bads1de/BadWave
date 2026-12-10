@@ -43,7 +43,6 @@ const useUpdateUserProfileMutation = (accountModal: ModalHook) => {
   const updateProfile = useMutation({
     mutationFn: async ({ userId, fullName }: UpdateProfileParams) => {
       if (!userId) {
-        toast.error(ERROR_MESSAGES.USER_ID_REQUIRED);
         throw new Error(ERROR_MESSAGES.USER_ID_REQUIRED);
       }
 
@@ -54,7 +53,6 @@ const useUpdateUserProfileMutation = (accountModal: ModalHook) => {
         .eq("id", userId);
 
       if (error) {
-        toast.error(getErrorMessage(error));
         throw error;
       }
 
@@ -87,49 +85,48 @@ const useUpdateUserProfileMutation = (accountModal: ModalHook) => {
       currentAvatarUrl,
     }: UpdateAvatarParams) => {
       if (!userId || !avatarFile) {
-        toast.error(ERROR_MESSAGES.USER_ID_AND_IMAGE_REQUIRED);
         throw new Error(ERROR_MESSAGES.USER_ID_AND_IMAGE_REQUIRED);
       }
 
-      // 既存のアバター画像がある場合は削除する
-      if (currentAvatarUrl) {
-        try {
-          // 画像のファイルパスを取得
-          const filePath = currentAvatarUrl.split("/").pop();
-
-          // R2ストレージから既存画像を削除
-          if (filePath) {
-            await deleteFileFromR2("image", filePath);
-          }
-        } catch (error) {
-          console.error("画像の削除に失敗しました", error);
-          // 削除に失敗しても続行
-        }
-      }
-
-      // 新しいアバター画像をアップロードする
+      // 1. 新しいアバター画像を先にアップロードする（失敗時に旧アバターが消えないようにする）
       let avatarUrl: string | null;
       try {
         avatarUrl = await uploadFile(avatarFile, "image", `avatar-${userId}`);
       } catch {
-        toast.error(ERROR_MESSAGES.UPLOAD_FAILED);
         throw new Error(ERROR_MESSAGES.UPLOAD_FAILED);
       }
 
       if (!avatarUrl) {
-        toast.error(ERROR_MESSAGES.UPLOAD_FAILED);
         throw new Error(ERROR_MESSAGES.UPLOAD_FAILED);
       }
 
-      // データベースのユーザー情報を更新する
+      // 2. データベースのユーザー情報を更新する
       const { error } = await supabaseClient
         .from(TABLES.USERS)
         .update({ avatar_url: avatarUrl })
         .eq("id", userId);
 
       if (error) {
-        toast.error(getErrorMessage(error));
+        // DB更新失敗時は新しく上げたアバターをベストエフォートで削除
+        const uploadedKey = avatarUrl.split("/").pop();
+        if (uploadedKey) {
+          await deleteFileFromR2("image", uploadedKey).catch((cleanupError) => {
+            console.error("ロールバック削除に失敗しました", cleanupError);
+          });
+        }
         throw error;
+      }
+
+      // 3. DB更新成功後にのみ既存のアバター画像を削除する（削除失敗は非致命的）
+      if (currentAvatarUrl) {
+        try {
+          const oldFilePath = currentAvatarUrl.split("/").pop();
+          if (oldFilePath) {
+            await deleteFileFromR2("image", oldFilePath);
+          }
+        } catch (deleteError) {
+          console.error("画像の削除に失敗しました", deleteError);
+        }
       }
 
       return { userId, avatarUrl };
@@ -154,7 +151,6 @@ const useUpdateUserProfileMutation = (accountModal: ModalHook) => {
   const updatePassword = useMutation({
     mutationFn: async ({ newPassword }: UpdatePasswordParams) => {
       if (!newPassword || newPassword.length < 8) {
-        toast.error(ERROR_MESSAGES.PASSWORD_MIN_LENGTH);
         throw new Error(ERROR_MESSAGES.PASSWORD_MIN_LENGTH);
       }
 
@@ -164,7 +160,6 @@ const useUpdateUserProfileMutation = (accountModal: ModalHook) => {
       });
 
       if (error) {
-        toast.error(getErrorMessage(error));
         throw error;
       }
 

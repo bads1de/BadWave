@@ -287,6 +287,32 @@ describe("hooks/data/useMutatePlaylistSong", () => {
       });
     });
 
+    it("deletePlaylistSong成功時にplaylistSongStatusキャッシュも無効化される", async () => {
+      const mockEqChain = jest.fn().mockResolvedValue({ error: null });
+      const mockEq2 = jest.fn(() => ({ eq: mockEqChain }));
+      const mockEq1 = jest.fn(() => ({ eq: mockEq2 }));
+      const mockDelete = jest.fn(() => ({ eq: mockEq1 }));
+      (createClient as jest.Mock).mockReturnValue({
+        from: jest.fn(() => ({ delete: mockDelete, insert: mockInsert })),
+      });
+
+      const { result, queryClient: qc } = renderHookWithQueryClient(() =>
+        useMutatePlaylistSong()
+      );
+      const invalidateSpy = jest.spyOn(qc, "invalidateQueries");
+
+      await act(async () => {
+        await result.current.deletePlaylistSong.mutateAsync({
+          songId: "song-1",
+          playlistId: "playlist-1",
+        });
+      });
+
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [CACHED_QUERIES.playlistSongStatus],
+      });
+    });
+
     it("addPlaylistSong失敗時にキャッシュがロールバックされる", async () => {
       const { result, queryClient: qc } = renderHookWithQueryClient(() =>
         useMutatePlaylistSong()

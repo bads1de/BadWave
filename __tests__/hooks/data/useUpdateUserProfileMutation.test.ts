@@ -91,6 +91,7 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         })
       ).rejects.toThrow("ユーザーIDが必要です");
 
+      expect(toast.error).toHaveBeenCalledTimes(1);
       expect(toast.error).toHaveBeenCalledWith("ユーザーIDが必要です");
     });
 
@@ -130,9 +131,14 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         currentAvatarUrl: "old-avatar.png",
       });
 
-      expect(deleteFileFromR2).toHaveBeenCalledWith("image", "old-avatar.png");
       expect(uploadFileToR2).toHaveBeenCalled();
       expect(mockUpdate).toHaveBeenCalledWith({ avatar_url: "new-avatar-url" });
+      expect(deleteFileFromR2).toHaveBeenCalledWith("image", "old-avatar.png");
+      const uploadOrder = (uploadFileToR2 as jest.Mock).mock.invocationCallOrder[0];
+      const updateOrder = mockUpdate.mock.invocationCallOrder[0];
+      const deleteOrder = (deleteFileFromR2 as jest.Mock).mock.invocationCallOrder[0];
+      expect(uploadOrder).toBeLessThan(updateOrder);
+      expect(updateOrder).toBeLessThan(deleteOrder);
     });
 
     it("updates avatar without currentAvatarUrl (skips delete)", async () => {
@@ -205,7 +211,29 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         })
       ).rejects.toThrow("ファイルのアップロードに失敗しました");
 
+      expect(toast.error).toHaveBeenCalledTimes(1);
       expect(toast.error).toHaveBeenCalledWith("ファイルのアップロードに失敗しました");
+      expect(deleteFileFromR2).not.toHaveBeenCalled();
+    });
+
+    it("does not delete old avatar when upload fails with currentAvatarUrl", async () => {
+      (uploadFileToR2 as jest.Mock).mockRejectedValue(new Error("Upload error"));
+
+      const { result } = renderHookWithQueryClient(() =>
+        useUpdateUserProfileMutation({ onClose: mockOnClose })
+      );
+
+      const file = new File([""], "avatar.png", { type: "image/png" });
+      await expect(
+        result.current.updateAvatar.mutateAsync({
+          userId: "user-1",
+          avatarFile: file,
+          currentAvatarUrl: "https://example.com/old-avatar.png",
+        })
+      ).rejects.toThrow("ファイルのアップロードに失敗しました");
+
+      expect(deleteFileFromR2).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     it("throws error when upload returns null URL", async () => {
@@ -226,7 +254,9 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         })
       ).rejects.toThrow("ファイルのアップロードに失敗しました");
 
+      expect(toast.error).toHaveBeenCalledTimes(1);
       expect(toast.error).toHaveBeenCalledWith("ファイルのアップロードに失敗しました");
+      expect(deleteFileFromR2).not.toHaveBeenCalled();
     });
 
     it("throws error when supabase avatar update fails", async () => {
@@ -244,10 +274,15 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         result.current.updateAvatar.mutateAsync({
           userId: "user-1",
           avatarFile: file,
+          currentAvatarUrl: "https://example.com/old-avatar.png",
         })
       ).rejects.toThrow();
 
+      expect(toast.error).toHaveBeenCalledTimes(1);
       expect(toast.error).toHaveBeenCalledWith("DB avatar error");
+      // DB更新失敗時は新しいアバターをロールバック削除し、古いアバターは削除しない
+      expect(deleteFileFromR2).toHaveBeenCalledTimes(1);
+      expect(deleteFileFromR2).toHaveBeenCalledWith("image", "new-avatar-url");
     });
   });
 

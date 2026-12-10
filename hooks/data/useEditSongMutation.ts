@@ -37,51 +37,25 @@ const useEditSongMutation = (editModal: ModalHook) => {
   const router = useRouter();
 
   /**
-   * ファイルのアップロード処理
-   *
-   * @param params アップロードパラメータ
-   * @returns アップロードされたファイルのURL
+   * ファイルのアップロード専用ヘルパー（失敗時は例外をスローし旧ファイルは削除しない）
    */
-  const handleFileUpload = async ({
-    file,
-    bucketName,
-    fileNamePrefix,
-    currentPath,
-  }: {
-    file: File;
-    bucketName: "video" | "song" | "image";
-    fileNamePrefix: string;
-    currentPath?: string;
-  }) => {
+  const uploadAssetOrThrow = async (
+    file: File,
+    bucketName: "video" | "song" | "image",
+    fileNamePrefix: string
+  ): Promise<string> => {
+    const fileTypeLabel =
+      bucketName === "video" ? "動画" : bucketName === "song" ? "曲" : "画像";
+
     try {
       const uploadedUrl = await uploadFile(file, bucketName, fileNamePrefix);
-
       if (!uploadedUrl) {
-        const fileTypeLabel =
-          bucketName === "video"
-            ? "動画"
-            : bucketName === "song"
-            ? "曲"
-            : "画像";
-        toast.error(`${fileTypeLabel}のアップロードに失敗しました`);
-        return null;
+        throw new Error(`${fileTypeLabel}のアップロードに失敗しました`);
       }
-
-      // 古いファイルを削除
-      if (currentPath) {
-        const oldFileName = currentPath.split("/").pop();
-        if (oldFileName) {
-          await deleteFileFromR2(bucketName, oldFileName);
-        }
-      }
-
       return uploadedUrl;
     } catch (error) {
       console.error(`${bucketName} upload error:`, error);
-      const fileTypeLabel =
-        bucketName === "video" ? "動画" : bucketName === "song" ? "曲" : "画像";
-      toast.error(`${fileTypeLabel}のアップロードに失敗しました`);
-      return null;
+      throw new Error(`${fileTypeLabel}のアップロードに失敗しました`);
     }
   };
 
@@ -98,7 +72,6 @@ const useEditSongMutation = (editModal: ModalHook) => {
       currentSong,
     }: EditSongParams) => {
       if (!id) {
-        toast.error(ERROR_MESSAGES.SONG_ID_REQUIRED);
         throw new Error(ERROR_MESSAGES.SONG_ID_REQUIRED);
       }
 
@@ -106,54 +79,85 @@ const useEditSongMutation = (editModal: ModalHook) => {
       let updatedSongPath = currentSong.song_path;
       let updatedImagePath = currentSong.image_path;
 
-      // 動画ファイルがある場合はアップロード
-      if (videoFile) {
-        const videoPath = await handleFileUpload({
-          file: videoFile,
-          bucketName: "video",
-          fileNamePrefix: `video-${sanitizeTitle(title)}`,
-          currentPath: currentSong.video_path,
-        });
-        if (videoPath) updatedVideoPath = videoPath;
+      const newlyUploaded: Array<{ bucket: "video" | "song" | "image"; key: string }> = [];
+      const oldFilesToDelete: Array<{ bucket: "video" | "song" | "image"; key: string }> = [];
+
+      const rollbackUploaded = async () => {
+        await Promise.allSettled(
+          newlyUploaded.map(({ bucket, key }) => deleteFileFromR2(bucket, key))
+        );
+      };
+
+      const recordOldFile = (bucket: "video" | "song" | "image", currentPath?: string) => {
+        const key = currentPath?.split("/").pop();
+        if (key) {
+          oldFilesToDelete.push({ bucket, key });
+        }
+      };
+
+      try {
+        if (videoFile) {
+          const videoPath = await uploadAssetOrThrow(
+            videoFile,
+            "video",
+            `video-${sanitizeTitle(title)}`
+          );
+          updatedVideoPath = videoPath;
+          const key = videoPath.split("/").pop();
+          if (key) newlyUploaded.push({ bucket: "video", key });
+          recordOldFile("video", currentSong.video_path);
+        }
+
+        if (songFile) {
+          const songPath = await uploadAssetOrThrow(
+            songFile,
+            "song",
+            `song-${sanitizeTitle(title)}`
+          );
+          updatedSongPath = songPath;
+          const key = songPath.split("/").pop();
+          if (key) newlyUploaded.push({ bucket: "song", key });
+          recordOldFile("song", currentSong.song_path);
+        }
+
+        if (imageFile) {
+          const imagePath = await uploadAssetOrThrow(
+            imageFile,
+            "image",
+            `image-${sanitizeTitle(title)}`
+          );
+          updatedImagePath = imagePath;
+          const key = imagePath.split("/").pop();
+          if (key) newlyUploaded.push({ bucket: "image", key });
+          recordOldFile("image", currentSong.image_path);
+        }
+
+        // データベースを更新
+        const { error } = await supabaseClient
+          .from(TABLES.SONGS)
+          .update({
+            title,
+            author,
+            lyrics,
+            genre: serializeGenres(genre),
+            video_path: updatedVideoPath,
+            song_path: updatedSongPath,
+            image_path: updatedImagePath,
+          })
+          .eq("id", id);
+
+        if (error) throw error;
+      } catch (error) {
+        await rollbackUploaded();
+        throw error;
       }
 
-      // 音楽ファイルがある場合はアップロード
-      if (songFile) {
-        const songPath = await handleFileUpload({
-          file: songFile,
-          bucketName: "song",
-          fileNamePrefix: `song-${sanitizeTitle(title)}`,
-          currentPath: currentSong.song_path,
-        });
-        if (songPath) updatedSongPath = songPath;
+      // DB更新成功後にのみ古いファイルを削除する（削除失敗は非致命的）
+      if (oldFilesToDelete.length > 0) {
+        await Promise.allSettled(
+          oldFilesToDelete.map(({ bucket, key }) => deleteFileFromR2(bucket, key))
+        );
       }
-
-      // 画像ファイルがある場合はアップロード
-      if (imageFile) {
-        const imagePath = await handleFileUpload({
-          file: imageFile,
-          bucketName: "image",
-          fileNamePrefix: `image-${sanitizeTitle(title)}`,
-          currentPath: currentSong.image_path,
-        });
-        if (imagePath) updatedImagePath = imagePath;
-      }
-
-      // データベースを更新
-      const { error } = await supabaseClient
-        .from(TABLES.SONGS)
-        .update({
-          title,
-          author,
-          lyrics,
-          genre: serializeGenres(genre),
-          video_path: updatedVideoPath,
-          song_path: updatedSongPath,
-          image_path: updatedImagePath,
-        })
-        .eq("id", id);
-
-      if (error) throw error;
 
       return { id, title };
     },
