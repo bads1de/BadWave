@@ -40,6 +40,18 @@ export default function PulseClient({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const prevPulseIndexRef = useRef<number>(0);
+
+  // アンマウント時に AudioContext を解放してリソースリークを防止
+  useEffect(() => {
+    return () => {
+      if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+        Promise.resolve(audioContextRef.current.close()).catch(() => {});
+        audioContextRef.current = null;
+      }
+      sourceRef.current = null;
+    };
+  }, []);
 
   // 現在のPulseデータを取得
   const currentPulse = pulses[currentPulseIndex];
@@ -112,16 +124,23 @@ export default function PulseClient({
   };
 
   /**
-   * Pulseが切り替わった際の自動再生処理
+   * Pulseが切り替わった際の自動再生処理（初回 handleStart 直後の二重 load を防止）
    */
   useEffect(() => {
-    if (hasStarted && audioRef.current) {
-      audioRef.current.load();
-      audioRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch((e) => console.error("Playback failed:", e));
+    if (!hasStarted || !audioRef.current) {
+      return;
     }
+
+    if (prevPulseIndexRef.current === currentPulseIndex) {
+      return;
+    }
+    prevPulseIndexRef.current = currentPulseIndex;
+
+    audioRef.current.load();
+    audioRef.current
+      .play()
+      .then(() => setIsPlaying(true))
+      .catch((e) => console.error("Playback failed:", e));
   }, [currentPulseIndex, hasStarted]);
 
   /**
@@ -144,11 +163,15 @@ export default function PulseClient({
   };
 
   /**
-   * スキーク（10秒戻る/進むなど）
+   * シーク（10秒戻る/進むなど）
    */
   const onSeek = (seconds: number) => {
     if (audioRef.current) {
-      audioRef.current.currentTime += seconds;
+      const maxDuration = Number.isFinite(duration) && duration > 0 ? duration : Infinity;
+      audioRef.current.currentTime = Math.max(
+        0,
+        Math.min(maxDuration, audioRef.current.currentTime + seconds)
+      );
     }
   };
 
@@ -163,10 +186,9 @@ export default function PulseClient({
    * ジャンルに基づいてテーマを判定
    * ジャンルに "city" または "pop" が含まれる場合は CityPopTheme を適用
    */
+  const normalizedGenre = currentPulse?.genre?.toLowerCase() ?? "";
   const isCityPop =
-    currentPulse?.genre?.toLowerCase().includes("city") ||
-    currentPulse?.genre?.toLowerCase().includes("pop") ||
-    (currentPulse?.genre || "").toLowerCase().indexOf("city") !== -1;
+    normalizedGenre.includes("city") || normalizedGenre.includes("pop");
 
   // テーマコンポーネントに渡す共通プロップス
   const commonProps = {

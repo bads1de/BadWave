@@ -1,10 +1,17 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect } from "react";
 import Image from "next/image";
 import { FaPlay, FaPause, FaStepBackward, FaStepForward } from "react-icons/fa";
 import { MdSkipPrevious, MdSkipNext } from "react-icons/md";
 import { Pulse } from "@/types";
+
+const CITY_POP_STARS = Array.from({ length: 30 }, (_, i) => ({
+  top: `${((i * 37 + 13) % 97) + 1}%`,
+  left: `${((i * 53 + 29) % 97) + 1}%`,
+  animationDelay: `${((i * 17) % 50) / 10}s`,
+  opacity: 0.2 + ((i * 19) % 50) / 100,
+}));
 
 interface CityPopThemeProps {
   pulses: Pulse[];
@@ -159,15 +166,8 @@ const CityPopTheme: React.FC<CityPopThemeProps> = ({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // 星空のランダム配置はマウント時に一度だけ生成する
-  const [stars] = useState(() =>
-    [...Array(30)].map(() => ({
-      top: `${Math.random() * 100}%`,
-      left: `${Math.random() * 100}%`,
-      animationDelay: `${Math.random() * 5}s`,
-      opacity: Math.random() * 0.5 + 0.2,
-    }))
-  );
+  // SSRとクライアントで一致するよう決定的配置を生成（Hydration Mismatch対策）
+  const stars = CITY_POP_STARS;
 
   return (
     <div className="relative w-full h-full bg-[#FFFBEB] overflow-hidden flex flex-col font-sans text-gray-800">
@@ -321,8 +321,7 @@ const CityPopTheme: React.FC<CityPopThemeProps> = ({
         <div
           className="absolute inset-0 pointer-events-none z-50 opacity-[0.015] contrast-150 grayscale"
           style={{
-            backgroundImage:
-              "url('https://grainy-gradients.vercel.app/noise.svg')",
+            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='1'/%3E%3C/svg%3E")`,
           }}
         />
 

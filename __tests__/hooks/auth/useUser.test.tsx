@@ -102,4 +102,64 @@ describe("hooks/auth/useUser", () => {
     
     consoleSpy.mockRestore();
   });
+
+  it("should set isLoading to false when unauthenticated after initial session load", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } });
+
+    const { result } = renderHook(() => useUser(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.user).toBeNull();
+    expect(result.current.accessToken).toBeNull();
+  });
+
+  it("should filter userDetails query by user.id", async () => {
+    const mockUser = { id: "user-123", email: "test@example.com" };
+    const mockSession = { access_token: "token-123", user: mockUser };
+    mockGetSession.mockResolvedValue({
+      data: { session: mockSession },
+    });
+
+    const mockMaybeSingle = jest.fn().mockResolvedValue({
+      data: { id: "user-123", full_name: "Test User" },
+      error: null,
+    });
+    const mockEq = jest.fn(() => ({ maybeSingle: mockMaybeSingle }));
+    const mockSelect = jest.fn(() => ({ eq: mockEq }));
+    mockSupabase.from.mockReturnValue({ select: mockSelect });
+
+    const { result } = renderHook(() => useUser(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.user).toEqual(mockUser);
+    });
+
+    const lastQueryCall = (useQuery as jest.Mock).mock.calls.at(-1)?.[0];
+    expect(lastQueryCall).toBeDefined();
+
+    const details = await lastQueryCall.queryFn();
+    expect(mockSelect).toHaveBeenCalledWith("*");
+    expect(mockEq).toHaveBeenCalledWith("id", "user-123");
+    expect(mockMaybeSingle).toHaveBeenCalled();
+    expect(details).toEqual({ id: "user-123", full_name: "Test User" });
+  });
+
+  it("should memoize context value and create supabase client once", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } });
+
+    const { result, rerender } = renderHook(() => useUser(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    const firstValue = result.current;
+    rerender();
+
+    expect(result.current).toBe(firstValue);
+    expect(createClient).toHaveBeenCalledTimes(1);
+  });
 });

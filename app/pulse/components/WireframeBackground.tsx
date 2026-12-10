@@ -10,6 +10,8 @@ const WireframeBackground: React.FC<WireframeProps> = ({ analyser }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!analyser || !containerRef.current) return;
+
     let animationId: number;
     // We'll look at low frequencies for the "Kick" effect
     const dataArray = new Uint8Array(16);
@@ -17,15 +19,12 @@ const WireframeBackground: React.FC<WireframeProps> = ({ analyser }) => {
     const update = () => {
       if (!containerRef.current) return;
 
-      let scale = 1;
-      if (analyser) {
-        analyser.getByteFrequencyData(dataArray);
-        // Grab average of very low freq (bass)
-        const bass =
-          (dataArray[0] + dataArray[1] + dataArray[2] + dataArray[3]) / 4;
-        // Normalize: 0-255 -> 1.0 - 1.3 approx
-        scale = 1 + (bass / 255) * 0.3;
-      }
+      analyser.getByteFrequencyData(dataArray);
+      // Grab average of very low freq (bass)
+      const bass =
+        (dataArray[0] + dataArray[1] + dataArray[2] + dataArray[3]) / 4;
+      // Normalize: 0-255 -> 1.0 - 1.3 approx
+      const scale = 1 + (bass / 255) * 0.3;
 
       // Update CSS variable for efficient transform
       containerRef.current.style.setProperty("--bass-scale", scale.toFixed(3));

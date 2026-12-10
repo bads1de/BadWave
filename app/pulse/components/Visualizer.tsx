@@ -1,17 +1,16 @@
 "use client";
 
 import { motion } from "framer-motion";
-import React, { useState } from "react";
+import React from "react";
 import { DURATIONS } from "@/constants";
 
+const VISUALIZER_BARS = Array.from({ length: 20 }, (_, i) => ({
+  height: `${20 + ((i * 29 + 11) % 80)}%`,
+  duration: DURATIONS.NORMAL + ((i * 7) % 10) * 0.05,
+}));
+
 const Visualizer = React.memo(() => {
-  // バーごとのランダム値はマウント時に一度だけ生成する
-  const [bars] = useState(() =>
-    [...Array(20)].map(() => ({
-      height: `${Math.random() * 80 + 20}%`,
-      duration: DURATIONS.NORMAL + Math.random() * 0.5,
-    }))
-  );
+  const bars = VISUALIZER_BARS;
 
   return (
     <div className="w-64 h-32 border-2 border-cyan-500/50 bg-black/40 backdrop-blur-sm p-4 relative overflow-hidden rounded-lg shadow-[0_0_15px_rgba(0,255,255,0.3)]">

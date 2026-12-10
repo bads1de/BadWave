@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import PulseClient from "@/app/pulse/components/PulseClient";
 import "@testing-library/jest-dom";
 
@@ -124,5 +124,32 @@ describe("PulseClient", () => {
     const audio = container.querySelector("audio");
     expect(audio).toBeInTheDocument();
     expect(audio).toHaveAttribute("src", "music1.mp3");
+  });
+
+  it("closes AudioContext on unmount and avoids double load on initial start", async () => {
+    const closeMock = jest.fn().mockResolvedValue(undefined);
+    const mockCtx = {
+      state: "running",
+      createAnalyser: jest.fn(() => ({ fftSize: 2048, connect: jest.fn() })),
+      createMediaElementSource: jest.fn(() => ({ connect: jest.fn() })),
+      destination: {},
+      resume: jest.fn().mockResolvedValue(undefined),
+      close: closeMock,
+    };
+    (window as unknown as { AudioContext: unknown }).AudioContext = jest.fn(() => mockCtx);
+    (window.HTMLMediaElement.prototype.load as jest.Mock).mockClear();
+    (window.HTMLMediaElement.prototype.play as jest.Mock).mockClear();
+
+    const { unmount } = render(<PulseClient pulses={mockPulses} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("start-btn"));
+    });
+
+    expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    expect(window.HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+
+    unmount();
+    expect(closeMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -7,7 +7,7 @@
  */
 
 import { UserDetails } from "@/types";
-import { useEffect, useRef, useState, createContext, useContext } from "react";
+import { useEffect, useMemo, useState, createContext, useContext } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { createClient } from "@/libs/supabase/client";
 import { useQuery } from "@tanstack/react-query";
@@ -51,12 +51,11 @@ export interface Props {
  * @param {Props} props - コンポーネントのプロパティ
  */
 export const MyUserContextProvider = (props: Props) => {
-  // useRefでクライアントを固定し、毎レンダリングで新インスタンスが生成されないようにする
-  // （createClient()が再実行されると、useEffectの依存配列が変化して無限ループが発生する恐れがある）
-  const supabaseRef = useRef(createClient());
-  const supabase = supabaseRef.current;
+  // useStateの遅延初期化でクライアントを固定し、毎レンダリングで新インスタンスが生成されないようにする
+  const [supabase] = useState(() => createClient());
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
+  const [isSessionLoaded, setIsSessionLoaded] = useState(false);
 
   /**
    * セッション状態を監視するエフェクト
@@ -64,9 +63,13 @@ export const MyUserContextProvider = (props: Props) => {
    */
   useEffect(() => {
     const getSession = async () => {
-      const { data } = await supabase.auth.getSession();
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
+      try {
+        const { data } = await supabase.auth.getSession();
+        setSession(data.session);
+        setUser(data.session?.user ?? null);
+      } finally {
+        setIsSessionLoaded(true);
+      }
     };
 
     getSession();
@@ -76,14 +79,13 @@ export const MyUserContextProvider = (props: Props) => {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
+      setIsSessionLoaded(true);
     });
 
     return () => {
       subscription.unsubscribe();
     };
-  // supabaseは useRef で固定済みなので依存配列に含めない
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [supabase]);
 
   /**
    * ユーザー詳細情報をデータベースから取得するクエリ
@@ -94,7 +96,11 @@ export const MyUserContextProvider = (props: Props) => {
     queryFn: async () => {
       if (!user) return null;
 
-      const { data, error } = await supabase.from(TABLES.USERS).select("*").maybeSingle();
+      const { data, error } = await supabase
+        .from(TABLES.USERS)
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
 
       if (error) {
         throw new Error(`ユーザー情報の取得に失敗しました: ${getErrorMessage(error)}`);
@@ -107,16 +113,23 @@ export const MyUserContextProvider = (props: Props) => {
     gcTime: CACHE_CONFIG.gcTime,
   });
 
+  const accessToken = session?.access_token ?? null;
+  const resolvedUserDetails = userDetails ?? null;
+  const isLoading = !isSessionLoaded || (Boolean(user) && isLoadingUserDetails);
+
   /**
    * コンテキストに提供する値の構築
    * セッション、ユーザー、詳細情報、ローディング状態を含む
    */
-  const value = {
-    accessToken: session?.access_token ?? null,
-    user,
-    userDetails: userDetails ?? null,
-    isLoading: !session || isLoadingUserDetails,
-  };
+  const value = useMemo(
+    () => ({
+      accessToken,
+      user,
+      userDetails: resolvedUserDetails,
+      isLoading,
+    }),
+    [accessToken, user, resolvedUserDetails, isLoading]
+  );
 
   return <UserContext.Provider value={value} {...props} />;
 };
