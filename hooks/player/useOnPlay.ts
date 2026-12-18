@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Song } from "@/types";
 import usePlayer from "./usePlayer";
 import { createClient } from "@/libs/supabase/client";
@@ -14,16 +14,18 @@ const DEFAULT_COOLDOWN = 1000;
  * @returns {function} 曲を再生する関数
  */
 const useOnPlay = (songs: Song[]) => {
-  const player = usePlayer();
-  const supabase = createClient();
-  const playHistory = usePlayHistory();
+  const play = usePlayer((state) => state.play);
+  const setId = usePlayer((state) => state.setId);
+  const setIds = usePlayer((state) => state.setIds);
+  const [supabase] = useState(() => createClient());
+  const { recordPlay } = usePlayHistory();
 
   // 再生処理のメイン関数
   const processPlay = useCallback(
     async (id: string) => {
       try {
-        player.setIds(songs.map((song) => song.id));
-        player.setId(id);
+        setIds(songs.map((song) => song.id));
+        setId(id);
 
         // 改善: 1回のRPC呼び出しでアトミックにカウントアップ
         const { error: rpcError } = await supabase.rpc(
@@ -37,24 +39,27 @@ const useOnPlay = (songs: Song[]) => {
         }
 
         // 再生履歴を記録
-        await playHistory.recordPlay(id);
+        await recordPlay(id);
       } catch (error) {
         console.error("エラーが発生しました:", error);
       }
     },
-    [player, songs, supabase, playHistory]
+    [setIds, setId, songs, supabase, recordPlay]
   );
 
   const onPlay = useCallback(
     (id: string) => {
-      player.play();
+      play();
       processPlay(id);
     },
-    [player, processPlay]
+    [play, processPlay]
   );
 
   // デバウンスされた再生関数を返す（初回は即時実行、以降はデバウンス）
-  return useDebouncedCallback(onPlay, DEFAULT_COOLDOWN, { leading: true, trailing: false });
+  return useDebouncedCallback(onPlay, DEFAULT_COOLDOWN, {
+    leading: true,
+    trailing: false,
+  });
 };
 
 export default useOnPlay;

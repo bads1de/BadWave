@@ -7,9 +7,9 @@ interface MobilePlayerProps {
   song: Song;
   playlists: Playlist[];
   isMobilePlayer: boolean;
-  formattedCurrentTime: string;
+  formattedCurrentTime?: string;
   formattedDuration: string;
-  currentTime: number;
+  currentTime?: number;
   duration: number;
   isPlaying: boolean;
   isShuffling: boolean;

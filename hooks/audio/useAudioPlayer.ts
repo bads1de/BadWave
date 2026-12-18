@@ -8,6 +8,7 @@ import useVolumeStore from "@/hooks/stores/useVolumeStore";
 import usePlaybackStateStore, {
   POSITION_SAVE_INTERVAL_MS,
 } from "@/hooks/stores/usePlaybackStateStore";
+import useAudioTimeStore from "@/hooks/stores/useAudioTimeStore";
 import useLatestRef from "@/hooks/utils/useLatestRef";
 import { AudioEngine } from "@/libs/audio/AudioEngine";
 import { createAudioErrorHandler } from "@/hooks/audio/audioErrorHandler";
@@ -30,14 +31,12 @@ const useAudioPlayer = (songUrl: string) => {
   const isRepeating = usePlayer((state) => state.isRepeating);
   const isShuffling = usePlayer((state) => state.isShuffling);
 
-  const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [prevSongUrl, setPrevSongUrl] = useState(songUrl);
 
   if (prevSongUrl !== songUrl) {
     setPrevSongUrl(songUrl);
-    setCurrentTime(0);
     setDuration(0);
   }
 
@@ -55,7 +54,6 @@ const useAudioPlayer = (songUrl: string) => {
   const savePlaybackState = usePlaybackStateStore((state) => state.savePlaybackState);
   const updatePosition = usePlaybackStateStore((state) => state.updatePosition);
   const savedSongId = usePlaybackStateStore((state) => state.songId);
-  const savedPosition = usePlaybackStateStore((state) => state.position);
   const playbackStateHydrated = usePlaybackStateStore((state) => state.hasHydrated);
   const isRestoring = usePlaybackStateStore((state) => state.isRestoring);
   const setIsRestoring = usePlaybackStateStore((state) => state.setIsRestoring);
@@ -122,7 +120,7 @@ const useAudioPlayer = (songUrl: string) => {
       const audioEl = AudioEngine.getInstance().audio;
       if (audioEl) {
         audioEl.currentTime = time;
-        setCurrentTime(time);
+        useAudioTimeStore.getState().setCurrentTime(time);
         // シーク時に再生位置を保存
         const currentActiveId = activeIdRef.current;
         if (currentActiveId) {
@@ -150,6 +148,7 @@ const useAudioPlayer = (songUrl: string) => {
       const audioEl = AudioEngine.getInstance().audio;
       if (audioEl) {
         audioEl.currentTime = 0;
+        useAudioTimeStore.getState().setCurrentTime(0);
       }
     } else {
       const prevSongId = getPreviousSongId();
@@ -183,7 +182,9 @@ const useAudioPlayer = (songUrl: string) => {
     const audioEl = engine.audio;
     if (!audioEl) return;
 
-    const handleTimeUpdate = () => setCurrentTime(audioEl.currentTime);
+    const handleTimeUpdate = () => {
+      useAudioTimeStore.getState().setCurrentTime(audioEl.currentTime);
+    };
     const handleLoadedMetadata = () => setDuration(audioEl.duration);
 
     // audio.loop=true の時は ended イベントが発火しないため、次曲処理のみ
@@ -269,6 +270,7 @@ const useAudioPlayer = (songUrl: string) => {
   }, [volume]);
 
   useEffect(() => {
+    useAudioTimeStore.getState().reset();
     const audioEl = AudioEngine.getInstance().audio;
     if (!audioEl || !songUrl) return;
 
@@ -325,6 +327,7 @@ const useAudioPlayer = (songUrl: string) => {
   // 保存された再生位置から復元
   useEffect(() => {
     const audioEl = AudioEngine.getInstance().audio;
+    const savedPosition = usePlaybackStateStore.getState().position;
     if (
       !audioEl ||
       !playbackStateHydrated ||
@@ -340,6 +343,7 @@ const useAudioPlayer = (songUrl: string) => {
       const handleCanPlay = () => {
         if (!hasRestoredRef.current && savedPosition > 0) {
           audioEl.currentTime = savedPosition;
+          useAudioTimeStore.getState().setCurrentTime(savedPosition);
           hasRestoredRef.current = true;
         }
       };
@@ -347,24 +351,12 @@ const useAudioPlayer = (songUrl: string) => {
       audioEl.addEventListener("canplay", handleCanPlay, { once: true });
       return () => audioEl.removeEventListener("canplay", handleCanPlay);
     }
-  }, [
-    playbackStateHydrated,
-    savedSongId,
-    savedPosition,
-    activeId,
-  ]);
-
-  const formattedCurrentTime = useMemo(
-    () => formatTime(currentTime),
-    [currentTime],
-  );
+  }, [playbackStateHydrated, savedSongId, activeId]);
 
   const formattedDuration = useMemo(() => formatTime(duration), [duration]);
 
   return {
-    formattedCurrentTime,
     formattedDuration,
-    currentTime,
     duration,
     isPlaying,
     isRepeating,

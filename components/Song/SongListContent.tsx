@@ -5,7 +5,7 @@ import useOnPlay from "@/hooks/player/useOnPlay";
 import SongOptionsPopover from "@/components/Song/SongOptionsPopover";
 import SongList from "@/components/Song/SongList";
 import { useUser } from "@/hooks/auth/useUser";
-import { memo, useCallback, type ReactNode } from "react";
+import { memo, useCallback, useMemo, type ReactNode } from "react";
 
 interface SongListEmptyStateProps {
   /** 表示するメッセージ */
@@ -69,11 +69,14 @@ const SongListContent: React.FC<SongListContentProps> = memo(
       [onPlay]
     );
 
+    const displayedSongs = useMemo(
+      () => (reverse ? [...songs].reverse() : songs),
+      [songs, reverse]
+    );
+
     if (songs.length === 0) {
       return <>{emptyState ?? <SongListEmptyState />}</>;
     }
-
-    const displayedSongs = reverse ? [...songs].reverse() : songs;
 
     return (
       <div className={className}>

@@ -45,4 +45,15 @@ describe("components/Player/SeekBar", () => {
     // Actually, let's just check it renders without crashing.
     expect(input).toBeInTheDocument();
   });
+
+  it("プログレスバーが width ではなく transform: scaleX と origin-left を使用すること", () => {
+    const { container } = render(
+      <SeekBar currentTime={50} duration={100} onSeek={mockOnSeek} />
+    );
+
+    const progressBar = container.querySelector(".origin-left") as HTMLElement;
+    expect(progressBar).toBeInTheDocument();
+    expect(progressBar.style.transform).toBe("scaleX(0.5)");
+    expect(progressBar.style.width).toBe("");
+  });
 });

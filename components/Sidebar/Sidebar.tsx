@@ -35,29 +35,31 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ children }) => {
   const pathname = usePathname();
-  const player = usePlayer();
+  const hasActiveSong = usePlayer((state) => Boolean(state.activeId));
   const { user, userDetails } = useUser();
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const authModal = useAuthModal();
-  const uploadModal = useUploadModal();
-  const playlistModal = usePlaylistModal();
-  const spotlightUploadModal = useSpotLightUploadModal();
-  const pulseUploadModal = usePulseUploadModal();
+  const openAuthModal = useAuthModal((state) => state.onOpen);
+  const openUploadModal = useUploadModal((state) => state.onOpen);
+  const openPlaylistModal = usePlaylistModal((state) => state.onOpen);
+  const openSpotlightUploadModal = useSpotLightUploadModal(
+    (state) => state.onOpen
+  );
+  const openPulseUploadModal = usePulseUploadModal((state) => state.onOpen);
 
   const openModal = (value: "music" | "playlist" | "spotlight" | "pulse") => {
     if (!user) {
-      return authModal.onOpen();
+      return openAuthModal();
     }
 
     switch (value) {
       case "music":
-        return uploadModal.onOpen();
+        return openUploadModal();
       case "playlist":
-        return playlistModal.onOpen();
+        return openPlaylistModal();
       case "spotlight":
-        return spotlightUploadModal.onOpen();
+        return openSpotlightUploadModal();
       case "pulse":
-        return pulseUploadModal.onOpen();
+        return openPulseUploadModal();
     }
   };
 
@@ -119,12 +121,12 @@ const Sidebar: React.FC<SidebarProps> = ({ children }) => {
       className={twMerge(
         `flex h-full`,
         // pulseページではプレイヤーが非表示なのでheight調整不要
-        player.activeId && !isPulsePage && "h-[calc(100%-80px)]",
+        hasActiveSong && !isPulsePage && "h-[calc(100%-80px)]",
       )}
     >
       <div
         className={twMerge(
-          "flex flex-col gap-y-3 bg-[#0a0a0f]/95 h-full p-3 transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] backdrop-blur-3xl border-r border-theme-500/20 shadow-[0_0_30px_rgba(0,0,0,0.8)] relative z-50",
+          "flex flex-col gap-y-3 bg-[#0a0a0f] h-full p-3 transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] border-r border-theme-500/20 shadow-[0_0_30px_rgba(0,0,0,0.8)] relative z-50",
           isCollapsed ? "w-[100px]" : "w-[240px]",
           "hidden md:flex font-mono shrink-0",
         )}
@@ -161,7 +163,7 @@ const Sidebar: React.FC<SidebarProps> = ({ children }) => {
           </Button>
         </div>
 
-        <Box className="flex-1 bg-[#0a0a0f]/40 border-theme-500/20 shadow-[inset_0_0_10px_rgba(var(--theme-500),0.05)]">
+        <Box className="flex-1 bg-[#0a0a0f]/40 backdrop-blur-none border-theme-500/20 shadow-[inset_0_0_10px_rgba(var(--theme-500),0.05)]">
           <div className="flex flex-col gap-y-3 px-2 py-3 uppercase text-xs tracking-widest">
             {routes.map((item) => (
               <SidebarItem

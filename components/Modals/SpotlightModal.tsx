@@ -1,70 +1,45 @@
-import React, { useEffect, useRef, useCallback } from "react";
+import React, { useEffect, useRef } from "react";
 import GridBackground from "@/components/common/GridBackground";
 import { Dialog } from "@/components/ui/dialog";
 import { X } from "lucide-react";
 import useSpotlightModal from "@/hooks/modal/useSpotlightModal";
 import useVolumeStore from "@/hooks/stores/useVolumeStore";
+import useLatestRef from "@/hooks/utils/useLatestRef";
 
 const SpotlightModal = () => {
-  const { isOpen, onClose } = useSpotlightModal();
+  const isOpen = useSpotlightModal((state) => state.isOpen);
+  const onClose = useSpotlightModal((state) => state.onClose);
   const selectedItem = useSpotlightModal((state) => state.selectedItem);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const bgVideoRef = useRef<HTMLVideoElement | null>(null);
-  const { volume } = useVolumeStore();
+  const volume = useVolumeStore((state) => state.volume);
+  const volumeRef = useLatestRef(volume);
   const [isLoading, setIsLoading] = React.useState(true);
 
-  // Sync background video with main video
-  const setupVideoSync = useCallback(() => {
-    const mainVideo = videoRef.current;
-    const bgVideo = bgVideoRef.current;
-
-    if (!mainVideo || !bgVideo) return () => {};
-
-    const syncPlay = () => bgVideo.play().catch(() => {});
-    const syncPause = () => bgVideo.pause();
-    const syncTime = () => {
-      if (Math.abs(bgVideo.currentTime - mainVideo.currentTime) > 0.2) {
-        bgVideo.currentTime = mainVideo.currentTime;
-      }
-    };
-
-    mainVideo.addEventListener("play", syncPlay);
-    mainVideo.addEventListener("pause", syncPause);
-    mainVideo.addEventListener("timeupdate", syncTime);
-    mainVideo.addEventListener("seeking", syncTime);
-
-    return () => {
-      mainVideo.removeEventListener("play", syncPlay);
-      mainVideo.removeEventListener("pause", syncPause);
-      mainVideo.removeEventListener("timeupdate", syncTime);
-      mainVideo.removeEventListener("seeking", syncTime);
-    };
-  }, []);
-
-  // Handle video playback and sync when modal opens/closes or video changes
+  // モーダル開閉・動画切り替え時の再生制御（音量変更では再再生しない）
   useEffect(() => {
+    const mainVideo = videoRef.current;
     if (!isOpen) {
-      videoRef.current?.pause();
-      bgVideoRef.current?.pause();
+      mainVideo?.pause();
       return;
     }
 
-    const mainVideo = videoRef.current;
     if (!mainVideo) return;
 
-    // Apply volume and start playback
-    mainVideo.volume = (volume ?? 1) * 0.5;
+    mainVideo.volume = (volumeRef.current ?? 1) * 0.5;
     mainVideo.play().catch((error) => {
       console.error("Video playback failed:", error);
     });
+  }, [isOpen, selectedItem?.id, volumeRef]);
 
-    // Setup sync
-    const cleanup = setupVideoSync();
-
-    return cleanup;
-  }, [isOpen, selectedItem?.id, volume, setupVideoSync]);
+  // 音量変更時は動画要素の volume のみ更新する
+  useEffect(() => {
+    if (!isOpen || !videoRef.current) return;
+    videoRef.current.volume = (volume ?? 1) * 0.5;
+  }, [volume, isOpen]);
 
   if (!selectedItem) return null;
+
+  const posterUrl = selectedItem.thumbnail_path;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -91,16 +66,22 @@ const SpotlightModal = () => {
               <div className="w-full md:w-[60%] lg:w-[65%] bg-[#050508] relative overflow-hidden flex items-center justify-center shrink-0 border-r border-theme-500/10">
                 {selectedItem.video_path && (
                   <>
-                    {/* Synchronized Background Blur Layer */}
+                    {/* Ambient Background Layer (静止画またはグラデーションで2本目動画の同時再生を廃止) */}
                     <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-40">
-                      <video
-                        ref={bgVideoRef}
-                        src={selectedItem.video_path}
-                        muted
-                        loop
-                        playsInline
-                        className="w-full h-full object-cover blur-3xl scale-110 saturate-200"
-                      />
+                      {posterUrl ? (
+                        <div
+                          aria-hidden="true"
+                          data-testid="spotlight-ambient-image"
+                          style={{ backgroundImage: `url("${posterUrl}")` }}
+                          className="w-full h-full bg-cover bg-center blur-3xl scale-110 saturate-150"
+                        />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          data-testid="spotlight-ambient-gradient"
+                          className="w-full h-full bg-[radial-gradient(circle_at_center,rgba(var(--theme-500),0.22),transparent_70%)]"
+                        />
+                      )}
                     </div>
 
                     {/* スキャンライン */}

@@ -23,10 +23,20 @@ jest.mock("@/components/RightSidebar/FullScreenLayout", () => {
 
 describe("components/RightSidebar/RightSidebar", () => {
   beforeEach(() => {
-    (usePlayer as unknown as jest.Mock).mockReturnValue({
-      activeId: "song-1",
-      getNextSongId: jest.fn(() => "song-2"),
-    });
+    (usePlayer as unknown as jest.Mock).mockImplementation(
+      (
+        selector?: (s: {
+          activeId?: string;
+          getNextSongId: jest.Mock;
+        }) => unknown
+      ) => {
+        const state = {
+          activeId: "song-1",
+          getNextSongId: jest.fn(() => "song-2"),
+        };
+        return selector ? selector(state) : state;
+      }
+    );
 
     (useGetSongById as jest.Mock).mockImplementation((id) => {
       if (id === "song-1") {
@@ -60,10 +70,20 @@ describe("components/RightSidebar/RightSidebar", () => {
   });
 
   it("hides sidebar when no song is active", () => {
-    (usePlayer as unknown as jest.Mock).mockReturnValue({
-      activeId: undefined,
-      getNextSongId: jest.fn(),
-    });
+    (usePlayer as unknown as jest.Mock).mockImplementation(
+      (
+        selector?: (s: {
+          activeId?: string;
+          getNextSongId: jest.Mock;
+        }) => unknown
+      ) => {
+        const state = {
+          activeId: undefined,
+          getNextSongId: jest.fn(),
+        };
+        return selector ? selector(state) : state;
+      }
+    );
     (useGetSongById as jest.Mock).mockReturnValue({ song: undefined });
 
     render(

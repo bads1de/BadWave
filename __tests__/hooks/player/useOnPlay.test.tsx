@@ -58,7 +58,10 @@ describe("useOnPlay", () => {
   };
 
   beforeEach(() => {
-    (usePlayer as unknown as jest.Mock).mockReturnValue(mockPlayer);
+    (usePlayer as unknown as jest.Mock).mockImplementation(
+      (selector?: (s: typeof mockPlayer) => unknown) =>
+        selector ? selector(mockPlayer) : mockPlayer
+    );
     (createClient as unknown as jest.Mock).mockReturnValue(mockSupabase);
     jest.clearAllMocks();
     jest.useFakeTimers();
@@ -102,5 +105,15 @@ describe("useOnPlay", () => {
     });
 
     expect(mockPlayer.setId).not.toHaveBeenCalled();
+  });
+
+  it("再レンダリングしても createClient を1回しか呼び出さないこと", () => {
+    const { rerender } = renderHook(({ songs }) => useOnPlay(songs), {
+      initialProps: { songs: mockSongs },
+    });
+    expect(createClient).toHaveBeenCalledTimes(1);
+
+    rerender({ songs: [...mockSongs] });
+    expect(createClient).toHaveBeenCalledTimes(1);
   });
 });

@@ -12,7 +12,7 @@ import { Playlist, Song } from "@/types";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { SPRING_CONFIG } from "@/constants";
-import SeekBar from "../Player/Seekbar";
+import PlayerProgress from "../Player/PlayerProgress";
 import LyricsDrawer from "./LyricsDrawer";
 import ScrollingText from "../common/ScrollingText";
 import LikeButton from "../LikeButton";
@@ -24,9 +24,9 @@ interface MobilePlayerContentProps {
   songUrl: string;
   imageUrl: string;
   videoUrl?: string;
-  currentTime: number;
+  currentTime?: number;
   duration: number;
-  formattedCurrentTime: string;
+  formattedCurrentTime?: string;
   formattedDuration: string;
   isPlaying: boolean;
   isShuffling: boolean;
@@ -177,19 +177,14 @@ const MobilePlayerContent = React.memo(
           </div>
 
           {/* Seekbar Section */}
-          <div className="space-y-2 sm:space-y-3">
-            <SeekBar
-              currentTime={currentTime}
-              duration={duration}
-              onSeek={handleSeek}
-              className="w-full h-1.5"
-            />
-            <div className="flex justify-between text-[10px] font-bold font-mono text-theme-500/60 tracking-widest">
-              <span>{formattedCurrentTime}{" // [START]"}</span>
-              <div className="h-px flex-1 mx-4 bg-theme-500/10 self-center" />
-              <span>[END] // {formattedDuration}</span>
-            </div>
-          </div>
+          <PlayerProgress
+            variant="mobile"
+            currentTime={currentTime}
+            formattedCurrentTime={formattedCurrentTime}
+            duration={duration}
+            formattedDuration={formattedDuration}
+            onSeek={handleSeek}
+          />
 
           {/* Main Transport Controls */}
           <div className="px-4">

@@ -13,7 +13,10 @@ jest.mock("@/hooks/data/useGetSongById", () => ({
 
 jest.mock("@/hooks/player/usePlayer", () => ({
   __esModule: true,
-  default: () => ({ activeId: null }),
+  default: (selector?: (s: { activeId: string | null }) => unknown) => {
+    const state = { activeId: null };
+    return selector ? selector(state) : state;
+  },
 }));
 
 jest.mock("@/hooks/player/useMobilePlayer", () => ({

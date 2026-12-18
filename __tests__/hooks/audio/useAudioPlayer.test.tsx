@@ -2,6 +2,7 @@ import { renderHook, act } from "@testing-library/react";
 import useAudioPlayer from "@/hooks/audio/useAudioPlayer";
 import usePlayer from "@/hooks/player/usePlayer";
 import usePlaybackStateStore from "@/hooks/stores/usePlaybackStateStore";
+import useAudioTimeStore from "@/hooks/stores/useAudioTimeStore";
 
 // Mock AudioEngine
 const mockAudio = {
@@ -83,6 +84,7 @@ describe("useAudioPlayer", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    useAudioTimeStore.getState().reset();
     mockAudio.currentTime = 0;
     mockEngine.isInitialized = false;
   });
@@ -91,7 +93,7 @@ describe("useAudioPlayer", () => {
     const { result } = renderHook(() => useAudioPlayer(songUrl));
 
     expect(result.current.isPlaying).toBe(false);
-    expect(result.current.currentTime).toBe(0);
+    expect(useAudioTimeStore.getState().currentTime).toBe(0);
     expect(mockEngine.initialize).toHaveBeenCalled();
   });
 
@@ -113,7 +115,7 @@ describe("useAudioPlayer", () => {
     });
 
     expect(mockAudio.currentTime).toBe(30);
-    expect(result.current.currentTime).toBe(30);
+    expect(useAudioTimeStore.getState().currentTime).toBe(30);
   });
 
   it("should handle next song logic", () => {
@@ -129,14 +131,16 @@ describe("useAudioPlayer", () => {
     expect(player.setId).toHaveBeenCalledWith("next-id");
   });
 
-  it("should format time correctly", () => {
+  it("should update time store on seek without returning currentTime state", () => {
     const { result } = renderHook(() => useAudioPlayer(songUrl));
 
     act(() => {
       result.current.handleSeek(65);
     });
 
-    expect(result.current.formattedCurrentTime).toBe("1:05");
+    expect(useAudioTimeStore.getState().currentTime).toBe(65);
+    expect("currentTime" in result.current).toBe(false);
+    expect("formattedCurrentTime" in result.current).toBe(false);
   });
 
   it("should register error event listener", () => {
@@ -211,5 +215,60 @@ describe("useAudioPlayer", () => {
 
     expect(usePlaybackStateStore.getState().songId).toBe("song-99");
     expect(usePlaybackStateStore.getState().playlist).toEqual(["song-99", "song-100"]);
+  });
+
+  it("timeupdate 発火時に useAudioPlayer を再レンダリングせず useAudioTimeStore のみ更新すること", () => {
+    let renderCount = 0;
+    renderHook(() => {
+      renderCount++;
+      return useAudioPlayer(songUrl);
+    });
+
+    const initialRenderCount = renderCount;
+    const timeUpdateCalls = (mockAudio.addEventListener as jest.Mock).mock.calls.filter(
+      ([event]) => event === "timeupdate"
+    );
+    const timeUpdateHandler = timeUpdateCalls[timeUpdateCalls.length - 1]?.[1];
+    expect(timeUpdateHandler).toBeDefined();
+
+    act(() => {
+      mockAudio.currentTime = 12.5;
+      timeUpdateHandler();
+      mockAudio.currentTime = 13.0;
+      timeUpdateHandler();
+    });
+
+    expect(renderCount).toBe(initialRenderCount);
+    expect(useAudioTimeStore.getState().currentTime).toBe(13.0);
+  });
+
+  it("usePlaybackStateStore の position 更新で useAudioPlayer が再レンダリングされないこと", () => {
+    let renderCount = 0;
+    renderHook(() => {
+      renderCount++;
+      return useAudioPlayer(songUrl);
+    });
+
+    const initialRenderCount = renderCount;
+
+    act(() => {
+      usePlaybackStateStore.getState().updatePosition(45);
+    });
+
+    expect(renderCount).toBe(initialRenderCount);
+  });
+
+  it("songUrl 変更時に useAudioTimeStore の currentTime が 0 にリセットされること", () => {
+    const { rerender } = renderHook(({ url }) => useAudioPlayer(url), {
+      initialProps: { url: songUrl },
+    });
+
+    act(() => {
+      useAudioTimeStore.getState().setCurrentTime(42);
+    });
+    expect(useAudioTimeStore.getState().currentTime).toBe(42);
+
+    rerender({ url: "another-song.mp3" });
+    expect(useAudioTimeStore.getState().currentTime).toBe(0);
   });
 });

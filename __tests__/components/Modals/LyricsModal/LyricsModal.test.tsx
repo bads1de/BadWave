@@ -2,11 +2,13 @@ import * as React from "react";
 import { render, screen } from "@testing-library/react";
 import LyricsModal from "@/components/Modals/LyricsModal/LyricsModal";
 
+let mockIsOpen = true;
+
 jest.mock("@/hooks/stores/useLyricsModalStore", () => ({
   __esModule: true,
   default: (selector?: (s: { isOpen: boolean; closeModal: jest.Mock }) => unknown) => {
     const state = {
-      isOpen: true,
+      isOpen: mockIsOpen,
       closeModal: jest.fn(),
     };
     return selector ? selector(state) : state;
@@ -61,6 +63,7 @@ const defaultPlaybackProps = {
 
 describe("components/Modals/LyricsModal/LyricsModal", () => {
   beforeEach(() => {
+    mockIsOpen = true;
     jest.clearAllMocks();
   });
 
@@ -100,5 +103,24 @@ describe("components/Modals/LyricsModal/LyricsModal", () => {
   it("SYNC_STATUSラベルが表示される", () => {
     render(<LyricsModal song={mockSong} {...defaultPlaybackProps} />);
     expect(screen.getByText("SYNC_STATUS: ACTIVE")).toBeInTheDocument();
+  });
+
+  it("モーダルが閉じている場合は何も描画しないこと", () => {
+    mockIsOpen = false;
+    const { container } = render(
+      <LyricsModal song={mockSong} {...defaultPlaybackProps} />
+    );
+
+    expect(container.firstChild).toBeNull();
+    expect(document.querySelector("synced-lyrics-stub")).not.toBeInTheDocument();
+  });
+
+  it("currentTime と formattedCurrentTime を渡さなくても描画できること", () => {
+    const { currentTime: _ct, formattedCurrentTime: _fct, ...propsWithoutTime } = defaultPlaybackProps;
+    void _ct;
+    void _fct;
+
+    render(<LyricsModal song={mockSong} {...propsWithoutTime} />);
+    expect(document.querySelector("controls-stub")).toBeInTheDocument();
   });
 });

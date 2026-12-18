@@ -13,9 +13,9 @@ import LyricsModalControls from "./LyricsModalControls";
 
 export interface LyricsModalPlaybackProps {
   isPlaying: boolean;
-  currentTime: number;
+  currentTime?: number;
   duration: number;
-  formattedCurrentTime: string;
+  formattedCurrentTime?: string;
   formattedDuration: string;
   handlePlay: () => void;
   handleSeek: (time: number) => void;
@@ -41,6 +41,10 @@ const LyricsModal: React.FC<LyricsModalProps> = ({
 }) => {
   const isOpen = useLyricsModalStore((s) => s.isOpen);
   const closeModal = useLyricsModalStore((s) => s.closeModal);
+
+  if (!isOpen) {
+    return null;
+  }
 
   const lyrics = song?.lyrics ?? "歌詞はありません";
 

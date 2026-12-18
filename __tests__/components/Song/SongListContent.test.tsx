@@ -126,4 +126,19 @@ describe("components/Song/SongListContent", () => {
 
     expect(screen.getByText("SCAN_RESULTS")).toBeInTheDocument();
   });
+
+  it("空から曲あり・reverse 切り替えに正しく追従すること", () => {
+    const { rerender } = render(<SongListContent songs={[]} />);
+    expect(screen.queryByTestId("song-row")).not.toBeInTheDocument();
+
+    rerender(<SongListContent songs={mockSongs} />);
+    let rows = screen.getAllByTestId("song-row");
+    expect(rows[0]).toHaveTextContent("Song 1");
+    expect(rows[1]).toHaveTextContent("Song 2");
+
+    rerender(<SongListContent songs={mockSongs} reverse />);
+    rows = screen.getAllByTestId("song-row");
+    expect(rows[0]).toHaveTextContent("Song 2");
+    expect(rows[1]).toHaveTextContent("Song 1");
+  });
 });

@@ -43,13 +43,23 @@ jest.mock("@/components/Playlist/DeletePlaylistSongsBtn", () => {
   };
 });
 
+const mockPreviewDownloadModal = jest.fn(
+  ({ isOpen }: { isOpen: boolean }) => {
+    const React = jest.requireActual<typeof import("react")>("react");
+    return isOpen
+      ? React.createElement(
+          "div",
+          { "data-testid": "download-modal" },
+          "DownloadModal"
+        )
+      : null;
+  }
+);
+
 jest.mock("@/components/Modals/DownloadPreviewModal", () => {
   return {
     __esModule: true,
-    default: ({ isOpen }: { isOpen: boolean }) => {
-      const React = jest.requireActual<typeof import("react")>("react");
-      return isOpen ? React.createElement("div", { "data-testid": "download-modal" }, "DownloadModal") : null;
-    },
+    default: (props: { isOpen: boolean }) => mockPreviewDownloadModal(props),
   };
 });
 
@@ -92,18 +102,29 @@ describe("components/Song/SongOptionsPopover", () => {
     expect(screen.getByText("DeleteButton")).toBeInTheDocument();
   });
 
+  it("初期レンダリング時は DownloadPreviewModal をマウントしないこと", () => {
+    (useUser as jest.Mock).mockReturnValue({ user: null });
+
+    render(<SongOptionsPopover song={mockSong} />);
+
+    expect(mockPreviewDownloadModal).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("download-modal")).not.toBeInTheDocument();
+  });
+
   it("opens download modal on click", () => {
     (useUser as jest.Mock).mockReturnValue({ user: null });
-    
+
     render(<SongOptionsPopover song={mockSong} />);
-    
-    // Trigger is mocked to just render children, so button is visible?
-    // Wait, PopoverTrigger wraps the button.
-    // PopoverContent is rendered below it in our simple mock.
-    
+
+    expect(mockPreviewDownloadModal).not.toHaveBeenCalled();
+
     // Click download button inside content
     fireEvent.click(screen.getByText("// EXTRACT_ASSET"));
-    
+
+    expect(mockPreviewDownloadModal).toHaveBeenCalledTimes(1);
+    expect(mockPreviewDownloadModal).toHaveBeenCalledWith(
+      expect.objectContaining({ isOpen: true })
+    );
     expect(screen.getByTestId("download-modal")).toBeInTheDocument();
   });
 });

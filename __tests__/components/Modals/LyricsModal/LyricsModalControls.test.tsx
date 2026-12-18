@@ -1,6 +1,7 @@
 import * as React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import LyricsModalControls from "@/components/Modals/LyricsModal/LyricsModalControls";
+import useAudioTimeStore from "@/hooks/stores/useAudioTimeStore";
 
 jest.mock("@/components/Player/Seekbar", () => "SeekBar");
 
@@ -18,6 +19,7 @@ const defaultProps = {
 
 describe("components/Modals/LyricsModal/LyricsModalControls", () => {
   beforeEach(() => {
+    useAudioTimeStore.getState().reset();
     jest.clearAllMocks();
   });
 
@@ -51,5 +53,19 @@ describe("components/Modals/LyricsModal/LyricsModalControls", () => {
     const nextButton = screen.getByRole("button", { name: "Next" });
     fireEvent.click(nextButton);
     expect(defaultProps.onPlayNext).toHaveBeenCalled();
+  });
+
+  it("currentTime 未指定時は useAudioTimeStore の時刻を表示すること", () => {
+    const { currentTime: _ct, formattedCurrentTime: _fct, ...propsWithoutTime } = defaultProps;
+    void _ct;
+    void _fct;
+
+    render(<LyricsModalControls {...propsWithoutTime} />);
+
+    act(() => {
+      useAudioTimeStore.getState().setCurrentTime(65);
+    });
+
+    expect(screen.getByText("1:05")).toBeInTheDocument();
   });
 });

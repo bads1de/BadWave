@@ -21,9 +21,7 @@ interface PlayerContentProps {
 const PlayerContent: React.FC<PlayerContentProps> = React.memo(
   ({ song, isMobilePlayer, toggleMobilePlayer, playlists }) => {
     const {
-      formattedCurrentTime,
       formattedDuration,
-      currentTime,
       duration,
       isPlaying,
       isRepeating,
@@ -72,9 +70,7 @@ const PlayerContent: React.FC<PlayerContentProps> = React.memo(
             song={song}
             playlists={playlists}
             isMobilePlayer={isMobilePlayer}
-            formattedCurrentTime={formattedCurrentTime}
             formattedDuration={formattedDuration}
-            currentTime={currentTime}
             duration={duration}
             isPlaying={isPlaying}
             isShuffling={isShuffling}
@@ -92,9 +88,7 @@ const PlayerContent: React.FC<PlayerContentProps> = React.memo(
           <DesktopPlayer
             song={song}
             playlists={playlists}
-            formattedCurrentTime={formattedCurrentTime}
             formattedDuration={formattedDuration}
-            currentTime={currentTime}
             duration={duration}
             isPlaying={isPlaying}
             isShuffling={isShuffling}
@@ -114,9 +108,7 @@ const PlayerContent: React.FC<PlayerContentProps> = React.memo(
         <LyricsModal
           song={song}
           isPlaying={isPlaying}
-          currentTime={currentTime}
           duration={duration}
-          formattedCurrentTime={formattedCurrentTime}
           formattedDuration={formattedDuration}
           handlePlay={handlePlay}
           handleSeek={handleSeek}

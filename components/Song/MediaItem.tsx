@@ -16,7 +16,7 @@ interface MediaItemProps {
 
 const MediaItem: React.FC<MediaItemProps> = memo(
   ({ data, onClick, isCollapsed, className }) => {
-    const player = usePlayer();
+    const setId = usePlayer((state) => state.setId);
 
     // クリックハンドラー
     const handleClick = () => {
@@ -25,7 +25,7 @@ const MediaItem: React.FC<MediaItemProps> = memo(
       }
 
       if ("author" in data && data.id) {
-        return player.setId(data.id);
+        return setId(data.id);
       }
     };
 

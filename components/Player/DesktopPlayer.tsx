@@ -3,7 +3,7 @@ import { Mic2 } from "lucide-react";
 import { Playlist, Song, IconComponent } from "@/types";
 import LikeButton from "../LikeButton";
 import MediaItem from "../Song/MediaItem";
-import SeekBar from "./Seekbar";
+import PlayerProgress from "./PlayerProgress";
 import AddPlaylist from "../Playlist/AddPlaylist";
 import CommonControls from "./CommonControls";
 import VolumeControl from "./VolumeControl";
@@ -14,9 +14,9 @@ import useLyricsModalStore from "@/hooks/stores/useLyricsModalStore";
 interface DesktopPlayerProps {
   song: Song;
   playlists: Playlist[];
-  formattedCurrentTime: string;
+  formattedCurrentTime?: string;
   formattedDuration: string;
-  currentTime: number;
+  currentTime?: number;
   duration: number;
   isPlaying: boolean;
   isShuffling: boolean;
@@ -97,20 +97,17 @@ const DesktopPlayer: React.FC<DesktopPlayerProps> = React.memo(
             isMobile={false}
           />
 
-          <div className="flex items-center gap-x-2 mt-4 w-full lg:max-w-[800px] md:max-w-[300px]">
-            <span className="w-[50px] text-center inline-block text-[#f0f0f0]">
-              {formattedCurrentTime}
-            </span>
-            <SeekBar
-              currentTime={currentTime}
-              duration={duration}
-              onSeek={handleSeek}
-              className="flex-1 h-2"
-            />
-            <span className="w-[50px] text-center inline-block text-[#f0f0f0]">
-              {formattedDuration}
-            </span>
-          </div>
+          <PlayerProgress
+            currentTime={currentTime}
+            formattedCurrentTime={formattedCurrentTime}
+            duration={duration}
+            formattedDuration={formattedDuration}
+            onSeek={handleSeek}
+            className="flex items-center gap-x-2 mt-4 w-full lg:max-w-[800px] md:max-w-[300px]"
+            timeClassName="w-[50px] text-center inline-block text-[#f0f0f0]"
+            durationClassName="w-[50px] text-center inline-block text-[#f0f0f0]"
+            seekbarClassName="flex-1 h-2"
+          />
         </div>
 
         <div className="hidden md:flex w-full justify-end pr-6">

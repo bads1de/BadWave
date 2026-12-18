@@ -43,9 +43,12 @@ describe("components/Song/SongList", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (usePlayer as unknown as jest.Mock).mockReturnValue({
-      setId: mockSetId,
-    });
+    (usePlayer as unknown as jest.Mock).mockImplementation(
+      (selector?: (s: { setId: jest.Mock }) => unknown) => {
+        const state = { setId: mockSetId };
+        return selector ? selector(state) : state;
+      }
+    );
   });
 
   it("renders song information", () => {
@@ -78,5 +81,11 @@ describe("components/Song/SongList", () => {
 
     expect(customClick).toHaveBeenCalledWith("song-1");
     expect(mockSetId).not.toHaveBeenCalled();
+  });
+
+  it("不透明な曲行から不要な backdrop-blur-md を削除していること", () => {
+    render(<SongList data={mockSong} />);
+    const card = screen.getByTestId("motion-div");
+    expect(card.className).not.toContain("backdrop-blur-md");
   });
 });

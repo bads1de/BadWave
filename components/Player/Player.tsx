@@ -16,9 +16,9 @@ interface PlayerProps {
 }
 
 const Player = ({ playlists }: PlayerProps) => {
-  const player = usePlayer();
+  const activeId = usePlayer((state) => state.activeId);
   const { isMobilePlayer, toggleMobilePlayer } = useMobilePlayer();
-  const { song } = useGetSongById(player.activeId);
+  const { song } = useGetSongById(activeId);
   const pathname = usePathname();
   const isPulsePage = pathname === ROUTES.PULSE;
   const { stopMainPlayer } = useAudioControl();

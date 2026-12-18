@@ -4,6 +4,17 @@ import SpotlightModal from "@/components/Modals/SpotlightModal";
 
 // Mock HTMLVideoElement.play to return a Promise (needed for the .catch() call in the component)
 beforeEach(() => {
+  mockVolume = 0.8;
+  mockSelectedItem = {
+    id: "spotlight-1",
+    title: "Test Spotlight",
+    author: "Test Author",
+    description: "This is a test description",
+    genre: "Electronic",
+    href: "/spotlight/test",
+    image: "/images/test.jpg",
+    video_path: "/videos/test.mp4",
+  };
   jest.spyOn(HTMLVideoElement.prototype, "play").mockResolvedValue(undefined);
 });
 
@@ -36,7 +47,17 @@ jest.mock("@/hooks/stores/useColorSchemeStore", () => ({
   }),
 }));
 
-const mockSelectedItem = {
+let mockSelectedItem: {
+  id: string;
+  title: string;
+  author: string;
+  description: string;
+  genre: string;
+  href: string;
+  image: string;
+  video_path: string;
+  thumbnail_path?: string;
+} = {
   id: "spotlight-1",
   title: "Test Spotlight",
   author: "Test Author",
@@ -46,6 +67,8 @@ const mockSelectedItem = {
   image: "/images/test.jpg",
   video_path: "/videos/test.mp4",
 };
+
+let mockVolume = 0.8;
 
 jest.mock("@/hooks/modal/useSpotlightModal", () => {
   const store = (selector?: (data: unknown) => unknown) => {
@@ -68,7 +91,10 @@ jest.mock("@/hooks/modal/useSpotlightModal", () => {
 
 jest.mock("@/hooks/stores/useVolumeStore", () => ({
   __esModule: true,
-  default: () => ({ volume: 0.8 }),
+  default: (selector?: (s: { volume: number }) => unknown) => {
+    const state = { volume: mockVolume };
+    return selector ? selector(state) : state;
+  },
 }));
 
 jest.mock("@/components/ui/avatar", () => ({
@@ -104,5 +130,45 @@ describe("components/Modals/SpotlightModal", () => {
   it("説明文が表示される", () => {
     render(<SpotlightModal />);
     expect(screen.getByText("This is a test description")).toBeInTheDocument();
+  });
+
+  it("video 要素を1本のみ描画すること（2重デコード廃止）", () => {
+    const { container } = render(<SpotlightModal />);
+    expect(container.querySelectorAll("video")).toHaveLength(1);
+  });
+
+  it("音量変更時に video.volume のみ更新し play を再実行しないこと", () => {
+    const { container, rerender } = render(<SpotlightModal />);
+    const video = container.querySelector("video") as HTMLVideoElement;
+    expect(video.volume).toBeCloseTo(0.4);
+    expect(HTMLVideoElement.prototype.play).toHaveBeenCalledTimes(1);
+
+    mockVolume = 0.4;
+    rerender(<SpotlightModal />);
+
+    expect(video.volume).toBeCloseTo(0.2);
+    expect(HTMLVideoElement.prototype.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("thumbnail_path の有無に応じて背景を切り替えること", () => {
+    const { container, rerender } = render(<SpotlightModal />);
+    expect(
+      container.querySelector('[data-testid="spotlight-ambient-gradient"]')
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-testid="spotlight-ambient-image"]')
+    ).not.toBeInTheDocument();
+
+    mockSelectedItem = {
+      ...mockSelectedItem,
+      thumbnail_path: "/thumbs/bg.jpg",
+    };
+    rerender(<SpotlightModal />);
+
+    const bgImage = container.querySelector(
+      '[data-testid="spotlight-ambient-image"]'
+    ) as HTMLElement;
+    expect(bgImage).toBeInTheDocument();
+    expect(bgImage.style.backgroundImage).toContain("/thumbs/bg.jpg");
   });
 });

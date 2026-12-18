@@ -87,7 +87,9 @@ const mockAuthModal = {
 
 jest.mock("@/hooks/auth/useAuthModal", () => ({
   __esModule: true,
-  default: jest.fn(() => mockAuthModal),
+  default: jest.fn((selector?: (s: typeof mockAuthModal) => unknown) =>
+    selector ? selector(mockAuthModal) : mockAuthModal
+  ),
 }));
 
 jest.mock("@/hooks/data/useGetSongById", () => ({

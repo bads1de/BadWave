@@ -29,9 +29,12 @@ describe("components/Song/MediaItem", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (usePlayer as unknown as jest.Mock).mockReturnValue({
-      setId: mockSetId,
-    });
+    (usePlayer as unknown as jest.Mock).mockImplementation(
+      (selector?: (s: { setId: jest.Mock }) => unknown) => {
+        const state = { setId: mockSetId };
+        return selector ? selector(state) : state;
+      }
+    );
   });
 
   it("renders song info", () => {

@@ -59,9 +59,12 @@ describe("SpotlightBoard", () => {
 
   beforeEach(() => {
     // Reset internal state if possible, though SpotlightBoard uses it internally
-    (useSpotlightModal as unknown as jest.Mock).mockReturnValue({
-      onOpen: mockOnOpen,
-    });
+    (useSpotlightModal as unknown as jest.Mock).mockImplementation(
+      (selector?: (s: { onOpen: jest.Mock }) => unknown) => {
+        const state = { onOpen: mockOnOpen };
+        return selector ? selector(state) : state;
+      }
+    );
     jest.clearAllMocks();
   });
 
@@ -99,5 +102,38 @@ describe("SpotlightBoard", () => {
 
     fireEvent.click(container);
     expect(mockOnOpen).toHaveBeenCalledWith(mockSpotlightData[0]);
+  });
+
+  it("thumbnail_path 有無に応じて poster と preload 属性を最適化すること", () => {
+    const itemsWithAndWithoutThumb: Spotlight[] = [
+      {
+        id: "1",
+        video_path: "/videos/video1.mp4",
+        thumbnail_path: "/thumbs/thumb1.jpg",
+        title: "With Thumb",
+        author: "Author 1",
+      },
+      {
+        id: "2",
+        video_path: "/videos/video2.mp4",
+        title: "Without Thumb",
+        author: "Author 2",
+      },
+    ];
+
+    render(<SpotlightBoard spotlightData={itemsWithAndWithoutThumb} />);
+
+    const videoWithThumb = document.querySelector(
+      'video[src="/videos/video1.mp4"]'
+    ) as HTMLVideoElement;
+    const videoWithoutThumb = document.querySelector(
+      'video[src="/videos/video2.mp4"]'
+    ) as HTMLVideoElement;
+
+    expect(videoWithThumb).toHaveAttribute("poster", "/thumbs/thumb1.jpg");
+    expect(videoWithThumb).toHaveAttribute("preload", "none");
+
+    expect(videoWithoutThumb).not.toHaveAttribute("poster");
+    expect(videoWithoutThumb).toHaveAttribute("preload", "metadata");
   });
 });

@@ -17,7 +17,7 @@ interface SongListProps {
 
 const SongList: React.FC<SongListProps> = memo(
   ({ data, onClick, className }) => {
-    const player = usePlayer();
+    const setId = usePlayer((state) => state.setId);
 
     // クリックハンドラー
     const handleClick = () => {
@@ -26,7 +26,7 @@ const SongList: React.FC<SongListProps> = memo(
       }
 
       if ("author" in data && data.id) {
-        return player.setId(data.id);
+        return setId(data.id);
       }
     };
 
@@ -50,7 +50,6 @@ const SongList: React.FC<SongListProps> = memo(
         hover:bg-theme-500/10
         transition-all
         duration-300
-        backdrop-blur-md
         border
         border-theme-500/20
         hover:border-theme-500/50

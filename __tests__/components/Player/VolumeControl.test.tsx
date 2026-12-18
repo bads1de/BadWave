@@ -32,10 +32,17 @@ describe("components/Player/VolumeControl", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (useVolumeStore as unknown as jest.Mock).mockReturnValue({
-      volume: 0.5,
-      setVolume: mockSetVolume,
-    });
+    (useVolumeStore as unknown as jest.Mock).mockImplementation(
+      (
+        selector?: (s: { volume: number; setVolume: jest.Mock }) => unknown
+      ) => {
+        const state = {
+          volume: 0.5,
+          setVolume: mockSetVolume,
+        };
+        return selector ? selector(state) : state;
+      }
+    );
     // Default to desktop
     // We need to re-require or use spyOn if we want to change isMobile per test, 
     // but here we mocked the module.
@@ -89,10 +96,12 @@ describe("components/Player/VolumeControl", () => {
     const sliderWrapper = container.querySelector(".absolute");
     
     expect(sliderWrapper).toHaveClass("opacity-0");
+    expect(sliderWrapper).not.toHaveClass("backdrop-blur-xl");
     
     if (icon) fireEvent.click(icon);
     
     expect(sliderWrapper).toHaveClass("opacity-100");
+    expect(sliderWrapper).toHaveClass("backdrop-blur-xl");
   });
 
   it("updates volume via slider", () => {

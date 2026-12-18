@@ -14,9 +14,10 @@ interface RightSidebarProps {
 }
 
 const RightSidebar: React.FC<RightSidebarProps> = ({ children }) => {
-  const player = usePlayer();
-  const { song } = useGetSongById(player.activeId);
-  const { song: nextSong } = useGetSongById(player.getNextSongId());
+  const activeId = usePlayer((state) => state.activeId);
+  const nextSongId = usePlayer((state) => state.getNextSongId());
+  const { song } = useGetSongById(activeId);
+  const { song: nextSong } = useGetSongById(nextSongId);
   const pathname = usePathname();
   const isPulsePage = pathname === ROUTES.PULSE;
 
@@ -27,7 +28,7 @@ const RightSidebar: React.FC<RightSidebarProps> = ({ children }) => {
   const showRightSidebar = !!currentSong && !isPulsePage;
 
   return (
-    <div className={twMerge(`flex h-full`, player.activeId && "h-full")}>
+    <div className={twMerge(`flex h-full`, activeId && "h-full")}>
       <main className="h-full flex-1 overflow-y-auto ">{children}</main>
       {showRightSidebar && (
         <div

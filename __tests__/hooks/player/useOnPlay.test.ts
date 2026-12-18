@@ -51,11 +51,22 @@ describe("hooks/player/useOnPlay", () => {
     mockRecordPlay = jest.fn().mockResolvedValue(undefined);
     mockRpc = jest.fn().mockResolvedValue({ error: null });
 
-    (usePlayer as unknown as jest.Mock).mockReturnValue({
-      setId: mockSetId,
-      setIds: mockSetIds,
-      play: mockPlay,
-    });
+    (usePlayer as unknown as jest.Mock).mockImplementation(
+      (
+        selector?: (s: {
+          setId: jest.Mock;
+          setIds: jest.Mock;
+          play: jest.Mock;
+        }) => unknown
+      ) => {
+        const state = {
+          setId: mockSetId,
+          setIds: mockSetIds,
+          play: mockPlay,
+        };
+        return selector ? selector(state) : state;
+      }
+    );
 
     (usePlayHistory as jest.Mock).mockReturnValue({
       recordPlay: mockRecordPlay,
@@ -143,5 +154,15 @@ describe("hooks/player/useOnPlay", () => {
       result.current("song-2");
     });
     expect(mockSetId).toHaveBeenCalledWith("song-2");
+  });
+
+  it("再レンダリングしても createClient を1回しか呼び出さないこと", () => {
+    const { rerender } = renderHook(({ songs }) => useOnPlay(songs), {
+      initialProps: { songs: mockSongs },
+    });
+    expect(createClient).toHaveBeenCalledTimes(1);
+
+    rerender({ songs: [...mockSongs] });
+    expect(createClient).toHaveBeenCalledTimes(1);
   });
 });

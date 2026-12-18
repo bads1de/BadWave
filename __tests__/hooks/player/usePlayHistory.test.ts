@@ -99,4 +99,13 @@ describe("usePlayHistory", () => {
 
     consoleSpy.mockRestore();
   });
+
+  it("同じ userDetails.id で再レンダリングしても recordPlay の参照が安定していること", () => {
+    const { result, rerender } = renderHook(() => usePlayHistory());
+    const firstRecordPlay = result.current.recordPlay;
+
+    rerender();
+
+    expect(result.current.recordPlay).toBe(firstRecordPlay);
+  });
 });

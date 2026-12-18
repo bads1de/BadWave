@@ -30,14 +30,14 @@ interface PlaylistMenuProps {
  * @param songType 曲のタイプ ("regular")
  * @param children ドロップダウンのトリガーとなる要素
  */
-const AddPlaylist: React.FC<PlaylistMenuProps> = ({
+const AddPlaylist: React.FC<PlaylistMenuProps> = React.memo(({
   playlists,
   songId,
   songType = "regular",
   children,
 }) => {
   const { user } = useUser();
-  const authModal = useAuthModal();
+  const openAuthModal = useAuthModal((state) => state.onOpen);
   const { song } = useGetSongById(songId);
 
   // プレイリストに曲が含まれているかどうかを取得
@@ -53,7 +53,7 @@ const AddPlaylist: React.FC<PlaylistMenuProps> = ({
    */
   const handleAddToPlaylist = (playlistId: string) => {
     if (!user) {
-      authModal.onOpen();
+      openAuthModal();
       return;
     }
 
@@ -105,6 +105,8 @@ const AddPlaylist: React.FC<PlaylistMenuProps> = ({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-};
+});
+
+AddPlaylist.displayName = "AddPlaylist";
 
 export default AddPlaylist;

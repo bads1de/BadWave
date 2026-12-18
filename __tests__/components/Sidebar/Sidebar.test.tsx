@@ -50,9 +50,18 @@ jest.mock("@/components/common/Box", () => {
 });
 
 describe("components/Sidebar/Sidebar", () => {
+  const mockUsePlayer = (activeId?: string) => {
+    (usePlayer as unknown as jest.Mock).mockImplementation(
+      (selector?: (s: { activeId?: string }) => unknown) => {
+        const state = { activeId };
+        return selector ? selector(state) : state;
+      }
+    );
+  };
+
   beforeEach(() => {
     (usePathname as jest.Mock).mockReturnValue("/");
-    (usePlayer as unknown as jest.Mock).mockReturnValue({ activeId: undefined });
+    mockUsePlayer(undefined);
     (useUser as jest.Mock).mockReturnValue({ 
       user: null, 
       userDetails: null 
@@ -105,7 +114,7 @@ describe("components/Sidebar/Sidebar", () => {
   });
 
   it("adjusts height when player is active", () => {
-    (usePlayer as unknown as jest.Mock).mockReturnValue({ activeId: "song-1" });
+    mockUsePlayer("song-1");
     
     const { container } = render(
       <Sidebar>
@@ -121,7 +130,7 @@ describe("components/Sidebar/Sidebar", () => {
   });
 
   it("does not adjust height on pulse page even if player active", () => {
-    (usePlayer as unknown as jest.Mock).mockReturnValue({ activeId: "song-1" });
+    mockUsePlayer("song-1");
     (usePathname as jest.Mock).mockReturnValue("/pulse");
 
     const { container } = render(
@@ -132,5 +141,20 @@ describe("components/Sidebar/Sidebar", () => {
 
     const rootDiv = container.firstChild as HTMLElement;
     expect(rootDiv.className).not.toContain("h-[calc(100%-80px)]");
+  });
+
+  it("サイドバーの不要な backdrop-blur-3xl を削除し Box に backdrop-blur-none を付与すること", () => {
+    const { container } = render(
+      <Sidebar>
+        <div />
+      </Sidebar>
+    );
+
+    const sidebarAside = container.firstChild?.firstChild as HTMLElement;
+    expect(sidebarAside.className).not.toContain("backdrop-blur-3xl");
+    expect(sidebarAside.className).toContain("bg-[#0a0a0f]");
+
+    const box = screen.getByTestId("box");
+    expect(box.className).toContain("backdrop-blur-none");
   });
 });

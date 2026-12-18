@@ -74,10 +74,8 @@ describe("components/Player/PlayerContent", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useAudioPlayer as jest.Mock).mockReturnValue({
-      formattedCurrentTime: "0:00",
       formattedDuration: "3:00",
       audioRef: { current: null },
-      currentTime: 0,
       duration: 180,
       isPlaying: false,
       isRepeating: false,
@@ -168,12 +166,13 @@ describe("components/Player/PlayerContent", () => {
       expect.objectContaining({
         song: mockSong,
         isPlaying: false,
-        currentTime: 0,
         duration: 180,
-        formattedCurrentTime: "0:00",
         formattedDuration: "3:00",
         handlePlay: mockHandlePlay,
       })
     );
+    const passedProps = mockLyricsModal.mock.calls[0][0];
+    expect(passedProps.currentTime).toBeUndefined();
+    expect(passedProps.formattedCurrentTime).toBeUndefined();
   });
 });

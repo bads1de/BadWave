@@ -73,4 +73,28 @@ describe("components/Player/MobilePlayer", () => {
     const { container } = render(<MobilePlayer {...defaultProps} isMobilePlayer={false} />);
     expect(container.querySelector("mobile-player-content-stub")).not.toBeInTheDocument();
   });
+
+  it("currentTime と formattedCurrentTime を渡さなくても描画できること", () => {
+    const propsWithoutTime = {
+      song: defaultProps.song,
+      playlists: defaultProps.playlists,
+      isMobilePlayer: false,
+      formattedDuration: defaultProps.formattedDuration,
+      duration: defaultProps.duration,
+      isPlaying: defaultProps.isPlaying,
+      isShuffling: defaultProps.isShuffling,
+      isRepeating: defaultProps.isRepeating,
+      Icon: defaultProps.Icon,
+      handlePlay: defaultProps.handlePlay,
+      handleSeek: defaultProps.handleSeek,
+      toggleMobilePlayer: defaultProps.toggleMobilePlayer,
+      toggleShuffle: defaultProps.toggleShuffle,
+      toggleRepeat: defaultProps.toggleRepeat,
+      onPlayNext: defaultProps.onPlayNext,
+      onPlayPrevious: defaultProps.onPlayPrevious,
+    };
+
+    const { container } = render(<MobilePlayer {...propsWithoutTime} />);
+    expect(container.querySelector("media-item-stub")).toBeInTheDocument();
+  });
 });
