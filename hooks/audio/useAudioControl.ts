@@ -19,11 +19,13 @@ export const useAudioControl = () => {
     }
 
     // 実際のオーディオ要素を停止（子コンポーネントのアンマウントでrefがクリア済みの場合もAudioEngine経由で停止）
+    const engine = AudioEngine.getInstance();
     const audioElement =
-      globalAudioPlayerRef.mainPlayerAudioRef ?? AudioEngine.getInstance().audio;
+      globalAudioPlayerRef.mainPlayerAudioRef ?? engine.audio;
     if (audioElement) {
       audioElement.pause();
     }
+    engine.scheduleSuspend?.();
   }, []);
 
   /**

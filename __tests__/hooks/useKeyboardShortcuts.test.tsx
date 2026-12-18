@@ -57,4 +57,34 @@ describe("hooks/useKeyboardShortcuts", () => {
     });
     expect(useVolumeStore.getState().volume).toBe(0.5);
   });
+
+  it("calls AudioEngine.resumeContext synchronously when resuming main player via Space or K", () => {
+    const playMock = jest.fn().mockResolvedValue(undefined);
+    const mockAudio = {
+      paused: true,
+      play: playMock,
+      pause: jest.fn(),
+    } as unknown as HTMLAudioElement;
+    const engine = AudioEngine.getInstance();
+    engine.audio = mockAudio;
+    const resumeSpy = jest
+      .spyOn(engine, "resumeContext")
+      .mockResolvedValue(undefined);
+
+    renderHook(() => useKeyboardShortcuts());
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+    });
+    expect(resumeSpy).toHaveBeenCalledTimes(1);
+    expect(playMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k" }));
+    });
+    expect(resumeSpy).toHaveBeenCalledTimes(2);
+    expect(playMock).toHaveBeenCalledTimes(2);
+
+    resumeSpy.mockRestore();
+  });
 });

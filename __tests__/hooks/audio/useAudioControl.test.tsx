@@ -63,8 +63,10 @@ describe("useAudioControl", () => {
 
   it("should pause AudioEngine.audio even if mainPlayerAudioRef is null (e.g. Pulse navigation cleanup race)", () => {
     const mockEnginePause = jest.fn();
+    const mockScheduleSuspend = jest.fn();
     const spy = jest.spyOn(AudioEngine, "getInstance").mockReturnValue({
       audio: { pause: mockEnginePause } as unknown as HTMLAudioElement,
+      scheduleSuspend: mockScheduleSuspend,
     } as unknown as AudioEngine);
 
     const { result } = renderHook(() => useAudioControl());
@@ -74,6 +76,7 @@ describe("useAudioControl", () => {
     });
 
     expect(mockEnginePause).toHaveBeenCalledTimes(1);
+    expect(mockScheduleSuspend).toHaveBeenCalledTimes(1);
     spy.mockRestore();
   });
 });

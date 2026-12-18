@@ -70,4 +70,16 @@ describe("hooks/audio/useAudioEqualizer", () => {
 
     expect(mockFilter.gain.value).toBe(5);
   });
+
+  it("calls engine.setEqualizer when available for dynamic bypass", () => {
+    const mockSetEqualizer = jest.fn();
+    (mockEngine as unknown as { setEqualizer?: jest.Mock }).setEqualizer =
+      mockSetEqualizer;
+
+    renderHook(() => useAudioEqualizer());
+
+    expect(mockSetEqualizer).toHaveBeenCalledWith(true, [5, 5, 5, 5, 5, 5]);
+
+    delete (mockEngine as unknown as { setEqualizer?: jest.Mock }).setEqualizer;
+  });
 });

@@ -107,6 +107,9 @@ const useAudioPlayer = (songUrl: string) => {
     if (!isPlaying) {
       pauseWavePlayer();
       globalAudioPlayerRef.activePlayer = "main";
+      void Promise.resolve(
+        AudioEngine.getInstance().resumeContext?.()
+      ).catch(() => {});
       // 復元中フラグをクリア（以降は通常の自動再生を許可）
       if (isRestoring) {
         setIsRestoring(false);
@@ -217,11 +220,12 @@ const useAudioPlayer = (songUrl: string) => {
 
     const handlePlayEvent = () => {
       setIsPlaying(true);
-      engine.resumeContext();
+      void Promise.resolve(engine.resumeContext?.()).catch(() => {});
     };
 
     const handlePause = () => {
       setIsPlaying(false);
+      engine.scheduleSuspend?.();
       const currentActiveId = activeIdRef.current;
       if (currentActiveId) {
         savePlaybackStateRef.current(currentActiveId, audioEl.currentTime, idsRef.current);
@@ -271,7 +275,9 @@ const useAudioPlayer = (songUrl: string) => {
 
   useEffect(() => {
     useAudioTimeStore.getState().reset();
-    const audioEl = AudioEngine.getInstance().audio;
+    const engine = AudioEngine.getInstance();
+    engine.cancelScheduledSuspend?.();
+    const audioEl = engine.audio;
     if (!audioEl || !songUrl) return;
 
     // 前の曲を停止してリセット

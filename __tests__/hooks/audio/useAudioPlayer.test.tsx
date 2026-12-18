@@ -23,6 +23,8 @@ const mockEngine = {
   initialize: jest.fn(),
   audio: mockAudio,
   resumeContext: jest.fn(),
+  scheduleSuspend: jest.fn(),
+  cancelScheduledSuspend: jest.fn(),
 };
 
 jest.mock("@/libs/audio/AudioEngine", () => ({
@@ -270,5 +272,35 @@ describe("useAudioPlayer", () => {
 
     rerender({ url: "another-song.mp3" });
     expect(useAudioTimeStore.getState().currentTime).toBe(0);
+  });
+
+  it("一時停止イベントで scheduleSuspend、再生イベントで resumeContext、曲切替で cancelScheduledSuspend を呼ぶこと", () => {
+    const { rerender } = renderHook(({ url }) => useAudioPlayer(url), {
+      initialProps: { url: songUrl },
+    });
+
+    mockEngine.cancelScheduledSuspend.mockClear();
+    mockEngine.scheduleSuspend.mockClear();
+    mockEngine.resumeContext.mockClear();
+
+    const pauseCall = (mockAudio.addEventListener as jest.Mock).mock.calls.find(
+      ([event]) => event === "pause"
+    );
+    const playCall = (mockAudio.addEventListener as jest.Mock).mock.calls.find(
+      ([event]) => event === "play"
+    );
+
+    act(() => {
+      pauseCall![1]();
+    });
+    expect(mockEngine.scheduleSuspend).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      playCall![1]();
+    });
+    expect(mockEngine.resumeContext).toHaveBeenCalledTimes(1);
+
+    rerender({ url: "next-song.mp3" });
+    expect(mockEngine.cancelScheduledSuspend).toHaveBeenCalledTimes(1);
   });
 });

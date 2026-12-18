@@ -14,7 +14,17 @@ const useAudioEqualizer = () => {
   useEffect(() => {
     const engine = AudioEngine.getInstance();
     const applyEq = () => {
-      if (!engine.isInitialized || engine.filters.length === 0) return;
+      if (!engine.isInitialized) return;
+
+      if (typeof engine.setEqualizer === "function") {
+        engine.setEqualizer(
+          isEnabled,
+          bands.map((band) => band.gain)
+        );
+        return;
+      }
+
+      if (engine.filters.length === 0) return;
 
       engine.filters.forEach((filter, index) => {
         const band = bands[index];

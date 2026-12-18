@@ -82,8 +82,14 @@ export const useKeyboardShortcuts = () => {
               waveStore.play().catch(() => {});
             }
           } else if (audio) {
-            if (audio.paused) audio.play().catch(() => {});
-            else audio.pause();
+            if (audio.paused) {
+              void Promise.resolve(
+                AudioEngine.getInstance().resumeContext?.()
+              ).catch(() => {});
+              audio.play().catch(() => {});
+            } else {
+              audio.pause();
+            }
           }
           e.preventDefault();
           break;
