@@ -17,7 +17,7 @@ interface HeaderProps {
 
 const HomeHeader: React.FC<HeaderProps> = memo(({ className }) => {
   const router = useRouter();
-  const authModal = useAuthModal();
+  const openAuthModal = useAuthModal((state) => state.onOpen);
   const { user, userDetails } = useUser();
   const { logout } = useLogout({
     successMessage: "LOGOUT_SUCCESSFUL",
@@ -142,13 +142,13 @@ const HomeHeader: React.FC<HeaderProps> = memo(({ className }) => {
             ) : (
               <div className="flex items-center gap-4">
                 <button
-                  onClick={authModal.onOpen}
+                  onClick={openAuthModal}
                   className="text-theme-500/60 font-black text-[10px] uppercase tracking-[0.3em] hover:text-white transition-all"
                 >
                   [ LOGIN ]
                 </button>
                 <button
-                  onClick={authModal.onOpen}
+                  onClick={openAuthModal}
                   className="px-6 py-2 bg-theme-500 text-[#0a0a0f] font-black text-[10px] uppercase tracking-[0.3em] hover:shadow-[0_0_20px_rgba(var(--theme-500),0.6)] transition-all cyber-glitch"
                 >
                   {"// INITIALIZE_AUTH"}

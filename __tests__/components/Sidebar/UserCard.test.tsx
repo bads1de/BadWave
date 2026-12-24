@@ -10,7 +10,10 @@ jest.mock("next/navigation", () => ({
 const mockOnOpen = jest.fn();
 jest.mock("@/hooks/auth/useAuthModal", () => ({
   __esModule: true,
-  default: () => ({ onOpen: mockOnOpen }),
+  default: (selector?: (state: { onOpen: jest.Mock }) => unknown) => {
+    const state = { onOpen: mockOnOpen };
+    return selector ? selector(state) : state;
+  },
 }));
 
 jest.mock("@/hooks/auth/useUser", () => ({

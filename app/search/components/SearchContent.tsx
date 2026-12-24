@@ -80,15 +80,15 @@ const SearchContent: React.FC<SearchContentProps> = ({
   const searchParams = useSearchParams();
   const activeTab = searchParams.get("tab") || "songs";
   const onPlay = useOnPlay(songs);
-  const player = usePlayer();
+  const setId = usePlayer((state) => state.setId);
 
   // 再生処理関数
   const handlePlay = useCallback(
     (id: string) => {
       onPlay(id);
-      player.setId(id);
+      setId(id);
     },
-    [onPlay, player]
+    [onPlay, setId]
   );
 
   return (

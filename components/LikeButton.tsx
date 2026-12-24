@@ -15,7 +15,7 @@ interface LikeButtonProps {
 const LikeButton: React.FC<LikeButtonProps> = memo(
   ({ songId, size, showText = false }) => {
     const { user } = useUser();
-    const authModal = useAuthModal();
+    const openAuthModal = useAuthModal((state) => state.onOpen);
 
     // いいね状態を取得
     const { isLiked } = useLikeStatus(songId, user?.id);
@@ -28,7 +28,7 @@ const LikeButton: React.FC<LikeButtonProps> = memo(
     // いいねボタンのクリックハンドラー
     const handleLike = () => {
       if (!user) {
-        return authModal.onOpen();
+        return openAuthModal();
       }
 
       likeMutation.mutate(isLiked);

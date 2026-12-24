@@ -26,9 +26,12 @@ describe("components/Header/HomeHeader", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (useAuthModal as unknown as jest.Mock).mockReturnValue({
-      onOpen: mockOnOpen,
-    });
+    (useAuthModal as unknown as jest.Mock).mockImplementation(
+      (selector?: (state: { onOpen: jest.Mock }) => unknown) => {
+        const state = { onOpen: mockOnOpen };
+        return selector ? selector(state) : state;
+      },
+    );
     (createClient as jest.Mock).mockReturnValue({
       auth: { signOut: mockSignOut },
     });
