@@ -1,7 +1,6 @@
 "use client";
 
 import { Song } from "@/types";
-import { BsThreeDots } from "react-icons/bs";
 import {
   Popover,
   PopoverContent,
@@ -12,7 +11,7 @@ import DeletePlaylistSongsBtn from "@/components/Playlist/DeletePlaylistSongsBtn
 import { useState, memo } from "react";
 import PreviewDownloadModal from "@/components/Modals/DownloadPreviewModal";
 import useDownload from "@/hooks/data/useDownload";
-import { Download } from "lucide-react";
+import { Download, MoreHorizontal } from "lucide-react";
 import { downloadFile } from "@/libs/utils/utils";
 import { useUser } from "@/hooks/auth/useUser";
 
@@ -61,7 +60,7 @@ const SongOptionsPopover: React.FC<SongOptionsPopoverProps> = memo(
               className="text-neutral-400 cursor-pointer hover:text-white transition"
               aria-label="More Options"
             >
-              <BsThreeDots size={20} />
+              <MoreHorizontal size={20} />
             </button>
           </PopoverTrigger>
           <PopoverContent

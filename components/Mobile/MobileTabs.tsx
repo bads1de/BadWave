@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AiFillHome, AiOutlineBars, AiOutlineSearch } from "react-icons/ai";
-import { FaHeart } from "react-icons/fa6";
+import { Home, ListMusic, Search, Heart } from "lucide-react";
 import { ROUTES } from "@/constants";
 
 const MobileTabs = () => {
@@ -20,15 +19,15 @@ const MobileTabs = () => {
 
       <div className="flex w-full justify-around items-center px-4 relative z-10">
         {[
-          { id: "home", icon: AiFillHome, href: "/", label: "HOME" },
-          { id: "add", icon: AiOutlineSearch, href: ROUTES.SEARCH, label: "SCAN" },
+          { id: "home", icon: Home, href: "/", label: "HOME" },
+          { id: "add", icon: Search, href: ROUTES.SEARCH, label: "SCAN" },
           {
             id: "playlist",
-            icon: AiOutlineBars,
+            icon: ListMusic,
             href: ROUTES.PLAYLISTS,
             label: "NODE",
           },
-          { id: "liked", icon: FaHeart, href: ROUTES.LIKED, label: "DATA" },
+          { id: "liked", icon: Heart, href: ROUTES.LIKED, label: "DATA" },
         ].map((tab) => (
           <button
             key={tab.id}

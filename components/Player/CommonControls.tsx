@@ -1,7 +1,5 @@
 import React from "react";
-import { FaRandom } from "react-icons/fa";
-import { AiFillStepBackward, AiFillStepForward } from "react-icons/ai";
-import { BsRepeat1 } from "react-icons/bs";
+import { Shuffle, SkipBack, SkipForward, Repeat1 } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { IconComponent } from "@/types";
 
@@ -37,7 +35,7 @@ const CommonControls: React.FC<CommonControlsProps> = ({
       )}
     >
       <div className="group relative">
-        <FaRandom
+        <Shuffle
           onClick={toggleShuffle}
           size={isMobile ? 22 : 18}
           className={twMerge(
@@ -52,7 +50,7 @@ const CommonControls: React.FC<CommonControlsProps> = ({
         )}
       </div>
 
-      <AiFillStepBackward
+      <SkipBack
         onClick={onPlayPrevious}
         size={isMobile ? 32 : 28}
         className="text-theme-500/60 cursor-pointer hover:text-white transition-all duration-300 hover:drop-shadow-[0_0_8px_rgba(var(--theme-500),0.5)]"
@@ -76,21 +74,21 @@ const CommonControls: React.FC<CommonControlsProps> = ({
           <Icon 
             size={isMobile ? 36 : 24} 
             className={twMerge(
-              "transition-all duration-300",
+              "transition-all duration-300 fill-current",
               isMobile ? "text-[#0a0a0f]" : "text-white group-hover/play:drop-shadow-[0_0_8px_white]"
             )} 
           />
         </div>
       </div>
 
-      <AiFillStepForward
+      <SkipForward
         onClick={onPlayNext}
         size={isMobile ? 32 : 28}
         className="text-theme-500/60 cursor-pointer hover:text-white transition-all duration-300 hover:drop-shadow-[0_0_8px_rgba(var(--theme-500),0.5)]"
       />
 
       <div className="group relative">
-        <BsRepeat1
+        <Repeat1
           onClick={toggleRepeat}
           size={isMobile ? 28 : 22}
           className={twMerge(

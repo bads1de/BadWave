@@ -1,9 +1,7 @@
 import React, { useState } from "react";
 import GridBackground from "@/components/common/GridBackground";
 import Image from "next/image";
-import { BsPauseFill, BsPlayFill, BsChevronDown } from "react-icons/bs";
-import { Mic2 } from "lucide-react";
-import { RiPlayListAddFill } from "react-icons/ri";
+import { Pause, Play, ChevronDown, Mic2, ListPlus } from "lucide-react";
 import CommonControls from "../Player/CommonControls";
 import PlaybackSpeedButton from "../Player/PlaybackSpeedButton";
 import EqualizerButton from "../Player/EqualizerButton";
@@ -61,7 +59,7 @@ const MobilePlayerContent = React.memo(
     onPlayNext,
     onPlayPrevious,
   }: MobilePlayerContentProps) => {
-    const Icon = isPlaying ? BsPauseFill : BsPlayFill;
+    const Icon = isPlaying ? Pause : Play;
     const [showLyrics, setShowLyrics] = useState(false);
 
     const toggleLyrics = () => {
@@ -123,7 +121,7 @@ const MobilePlayerContent = React.memo(
             onClick={toggleMobilePlayer}
             className="p-2 sm:p-3 bg-theme-500/10 border border-theme-500/30 text-theme-500 hover:text-white transition-all cyber-glitch"
           >
-            <BsChevronDown size={24} />
+            <ChevronDown size={24} />
           </button>
           <div className="flex flex-col items-center">
             <span className="text-[10px] font-bold text-theme-500 tracking-[0.5em] uppercase animate-pulse">
@@ -227,7 +225,7 @@ const MobilePlayerContent = React.memo(
                 songId={song.id}
                 songType="regular"
               >
-                <RiPlayListAddFill
+                <ListPlus
                   size={22}
                   className="text-theme-500/60 hover:text-theme-300"
                 />

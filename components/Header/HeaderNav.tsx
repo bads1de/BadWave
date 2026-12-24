@@ -3,8 +3,7 @@
 import { useRouter } from "next/navigation";
 import { usePathname, useSearchParams } from "next/navigation";
 import qs from "query-string";
-import { MdLibraryMusic } from "react-icons/md";
-import { RiPlayListFill } from "react-icons/ri";
+import { Library, ListMusic } from "lucide-react";
 
 interface HeaderNavProps {
   className?: string;
@@ -49,7 +48,7 @@ const HeaderNav: React.FC<HeaderNavProps> = ({ className = "" }) => {
         {activeTab === "songs" && (
           <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-white" />
         )}
-        <MdLibraryMusic
+        <Library
           size={14}
           className={activeTab === "songs" ? "text-theme-500" : ""}
         />
@@ -66,7 +65,7 @@ const HeaderNav: React.FC<HeaderNavProps> = ({ className = "" }) => {
         {activeTab === "playlists" && (
           <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-white" />
         )}
-        <RiPlayListFill
+        <ListMusic
           size={14}
           className={activeTab === "playlists" ? "text-theme-500" : ""}
         />

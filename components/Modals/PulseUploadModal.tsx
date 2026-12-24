@@ -2,7 +2,7 @@
 
 import React, { memo, useCallback, useRef } from "react";
 import { useForm, SubmitHandler, FieldValues } from "react-hook-form";
-import { RiPulseLine } from "react-icons/ri";
+import { Activity } from "lucide-react";
 
 import usePulseUploadModal from "@/hooks/modal/usePulseUploadModal";
 import usePulseUploadMutation from "@/hooks/data/usePulseUploadMutation";
@@ -102,7 +102,7 @@ const PulseUploadModal: React.FC = memo(() => {
           <div className="relative group/pulse-icon">
             <div className="absolute -inset-4 bg-theme-500/20 rounded-full blur-xl animate-pulse" />
             <div className="relative p-6 border border-theme-500/40 bg-theme-500/5 shadow-[inset_0_0_20px_rgba(var(--theme-500),0.1)]">
-              <RiPulseLine className="w-12 h-12 text-theme-500 group-hover/pulse-icon:text-white transition-colors duration-500 drop-shadow-[0_0_10px_rgba(var(--theme-500),0.8)]" />
+              <Activity className="w-12 h-12 text-theme-500 group-hover/pulse-icon:text-white transition-colors duration-500 drop-shadow-[0_0_10px_rgba(var(--theme-500),0.8)]" />
             </div>
           </div>
         </div>
@@ -167,7 +167,7 @@ const PulseUploadModal: React.FC = memo(() => {
             <div className="absolute inset-0 opacity-5 pointer-events-none bg-[length:100%_4px] bg-[linear-gradient(rgba(255,255,255,0)_50%,rgba(0,0,0,0.5)_50%)]" />
             <div className="flex items-center gap-4 relative z-10">
               <div className="p-2 bg-theme-500/20 border border-theme-500/40">
-                <RiPulseLine className="w-5 h-5 text-theme-500 animate-pulse" />
+                <Activity className="w-5 h-5 text-theme-500 animate-pulse" />
               </div>
               <audio ref={audioRef} controls className="flex-1 h-8 opacity-80 hover:opacity-100 transition-opacity">
                 <source src={audioPreview} type="audio/mpeg" />
@@ -184,7 +184,7 @@ const PulseUploadModal: React.FC = memo(() => {
           isLoading={isLoading}
           label="EXECUTE_BROADCAST"
           loadingLabel="BROADCASTING..."
-          icon={<RiPulseLine className="w-6 h-6" />}
+          icon={<Activity className="w-6 h-6" />}
         />
       </form>
     </Modal>

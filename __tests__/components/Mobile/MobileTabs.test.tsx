@@ -7,18 +7,12 @@ jest.mock("next/link", () => ({
   default: "a",
 }));
 
-// react-icons のモック
-jest.mock("react-icons/hi", () => ({
-  HiHome: "span",
-  HiSearch: "span",
-}));
-
-jest.mock("react-icons/ri", () => ({
-  RiScannerLine: "span",
-}));
-
-jest.mock("react-icons/md", () => ({
-  MdDataUsage: "span",
+// lucide-react のモック
+jest.mock("lucide-react", () => ({
+  Home: "span",
+  Search: "span",
+  ListMusic: "span",
+  Heart: "span",
 }));
 
 describe("components/Mobile/MobileTabs", () => {

@@ -4,7 +4,7 @@ import { colorSchemes } from "@/constants/colorSchemes";
 import GridBackground from "@/components/common/GridBackground";
 import useColorSchemeStore from "@/hooks/stores/useColorSchemeStore";
 import { motion } from "framer-motion";
-import { HiCheck } from "react-icons/hi";
+import { Check } from "lucide-react";
 
 const ColorSchemeSelector = () => {
   const { colorSchemeId, setColorScheme } = useColorSchemeStore();
@@ -77,7 +77,7 @@ const ColorSchemeSelector = () => {
                       animate={{ scale: 1 }}
                       className="flex items-center justify-center w-6 h-6 border border-theme-500 bg-theme-500/20 shadow-[0_0_10px_rgba(var(--theme-500),0.5)]"
                     >
-                      <HiCheck className="w-4 h-4 text-white" />
+                      <Check className="w-4 h-4 text-white" />
                     </motion.div>
                   )}
                 </div>

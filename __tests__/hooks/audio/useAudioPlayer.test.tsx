@@ -71,15 +71,6 @@ jest.mock("@/hooks/audio/useAudioWave", () => {
   };
 });
 
-// Mock icons
-jest.mock("react-icons/bs", () => ({
-  BsPauseFill: () => null,
-  BsPlayFill: () => null,
-}));
-jest.mock("react-icons/hi2", () => ({
-  HiSpeakerWave: () => null,
-  HiSpeakerXMark: () => null,
-}));
 
 describe("useAudioPlayer", () => {
   const songUrl = "test-song.mp3";

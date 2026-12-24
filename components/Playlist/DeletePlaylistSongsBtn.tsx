@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { RiDeleteBin5Line } from "react-icons/ri";
+import { Trash2 } from "lucide-react";
 import useMutatePlaylistSong from "@/hooks/data/useMutatePlaylistSong";
 
 interface DeletePlaylistSongsBtnProps {
@@ -37,7 +37,7 @@ const DeletePlaylistSongsBtn: React.FC<DeletePlaylistSongsBtnProps> = ({
       onClick={handleDeletePlaylistSongs}
     >
       <div className="p-2 border border-red-500/20 group-hover:border-red-500 transition-colors mr-3">
-        <RiDeleteBin5Line size={18} />
+        <Trash2 size={18} />
       </div>
       {showText && <span className="text-[10px] font-black tracking-widest">{"// PURGE_ENTRY"}</span>}
     </button>

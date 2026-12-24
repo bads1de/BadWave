@@ -24,7 +24,7 @@ import Input from "../common/Input";
 import { Textarea } from "../ui/textarea";
 import GenreSelect from "../Genre/GenreSelect";
 import UploadSubmitButton from "../common/UploadSubmitButton";
-import { RiUploadCloud2Line, RiMusic2Line } from "react-icons/ri";
+import { CloudUpload, Music2 } from "lucide-react";
 
 const UploadModal: React.FC = memo(() => {
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
@@ -259,7 +259,7 @@ const UploadModal: React.FC = memo(() => {
               />
               <div className="flex flex-col items-center text-center gap-3">
                 <div className="p-3 bg-theme-500/10 border border-theme-500/30 group-hover:bg-theme-500/20 transition-all duration-500">
-                  <RiUploadCloud2Line className="w-8 h-8 text-theme-500 group-hover:text-white drop-shadow-[0_0_8px_rgba(var(--theme-500),0.5)]" />
+                  <CloudUpload className="w-8 h-8 text-theme-500 group-hover:text-white drop-shadow-[0_0_8px_rgba(var(--theme-500),0.5)]" />
                 </div>
                 <div>
                   <p className="text-xs text-theme-300 font-bold tracking-widest group-hover:text-white transition-colors">
@@ -288,7 +288,7 @@ const UploadModal: React.FC = memo(() => {
             )}
             {audioPreview && (
               <div className="flex flex-col items-center justify-center p-4 bg-[#0a0a0f] border border-theme-500/40 shadow-[inset_0_0_10px_rgba(var(--theme-500),0.1)]">
-                <RiMusic2Line className="w-8 h-8 text-theme-500 mb-2 animate-pulse" />
+                <Music2 className="w-8 h-8 text-theme-500 mb-2 animate-pulse" />
                 <span className="text-[8px] text-theme-500 tracking-[0.2em]">
                   SIGNAL_DETECTED
                 </span>
@@ -301,7 +301,7 @@ const UploadModal: React.FC = memo(() => {
           isLoading={isLoading}
           label="EXECUTE_INGESTION"
           loadingLabel="TRANSMITTING..."
-          icon={<RiMusic2Line className="w-6 h-6" />}
+          icon={<Music2 className="w-6 h-6" />}
           className="col-span-full"
         />
       </form>

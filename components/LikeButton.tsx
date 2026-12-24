@@ -2,7 +2,7 @@ import useAuthModal from "@/hooks/auth/useAuthModal";
 import { useUser } from "@/hooks/auth/useUser";
 import useLikeStatus from "@/hooks/data/useLikeStatus";
 import useLikeMutation from "@/hooks/data/useLikeMutation";
-import { AiFillHeart, AiOutlineHeart } from "react-icons/ai";
+import { Heart } from "lucide-react";
 import { memo } from "react";
 
 interface LikeButtonProps {
@@ -23,7 +23,7 @@ const LikeButton: React.FC<LikeButtonProps> = memo(
     // いいね操作のミューテーション
     const likeMutation = useLikeMutation(songId, user?.id);
 
-    const Icon = isLiked ? AiFillHeart : AiOutlineHeart;
+
 
     // いいねボタンのクリックハンドラー
     const handleLike = () => {
@@ -42,7 +42,11 @@ const LikeButton: React.FC<LikeButtonProps> = memo(
         disabled={likeMutation.isPending}
       >
         <div className="flex items-center gap-2">
-          <Icon className={isLiked ? "text-theme-500 animate-pulse" : "text-theme-500/40 group-hover:text-theme-500"} size={size || 22} />
+          <Heart
+            className={isLiked ? "text-theme-500 animate-pulse" : "text-theme-500/40 group-hover:text-theme-500"}
+            fill={isLiked ? "currentColor" : "none"}
+            size={size || 22}
+          />
           {showText && (
             <span className="text-[10px] font-black">
               {isLiked ? "// AFFINITY_SYNCED" : "// INITIALIZE_SYNC"}

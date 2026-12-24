@@ -3,7 +3,7 @@
 import { Song } from "@/types";
 import Image from "next/image";
 import Link from "next/link";
-import { CiHeart, CiPlay1 } from "react-icons/ci";
+import { Heart, Play } from "lucide-react";
 import ScrollingText from "../common/ScrollingText";
 import { memo, useCallback } from "react";
 
@@ -74,11 +74,11 @@ const SongItem: React.FC<SongItemProps> = memo(({ onClick, data }) => {
 
           <div className="flex items-center justify-between mt-3 pt-2 border-t border-theme-500/10">
             <div className="flex items-center text-[8px] text-theme-500/40 group-hover:text-theme-400 transition-colors font-black uppercase tracking-widest">
-              <CiPlay1 size={10} className="mr-1" />
+              <Play size={10} className="mr-1" />
               <span>{data.count}_PLAYS</span>
             </div>
             <div className="flex items-center text-[8px] text-theme-500/40 group-hover:text-theme-400 transition-colors font-black uppercase tracking-widest">
-              <CiHeart size={10} className="mr-1" />
+              <Heart size={10} className="mr-1" />
               <span>{data.like_count}_VAL</span>
             </div>
           </div>

@@ -84,7 +84,7 @@ describe("components/Player/VolumeControl", () => {
     // Let's try to click the SVG.
     // container.firstChild is the icon (if desktop).
     
-    // Note: react-icons render as <svg>.
+    // Note: lucide-react icons render as <svg>.
     
     // To make it robust:
     // render returns container.

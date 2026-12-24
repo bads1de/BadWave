@@ -2,7 +2,7 @@ import React from "react";
 import GridBackground from "@/components/common/GridBackground";
 import { motion, AnimatePresence } from "framer-motion";
 import { SPRING_CONFIG } from "@/constants";
-import { BsChevronDown } from "react-icons/bs";
+import { ChevronDown } from "lucide-react";
 import SyncedLyrics from "../Lyrics/SyncedLyrics";
 
 interface LyricsDrawerProps {
@@ -80,7 +80,7 @@ const LyricsDrawer: React.FC<LyricsDrawerProps> = ({
                 onClick={toggleLyrics}
                 className="absolute right-4 p-2 text-theme-500 hover:text-white transition-colors"
               >
-                <BsChevronDown size={20} />
+                <ChevronDown size={20} />
               </button>
             </div>
 

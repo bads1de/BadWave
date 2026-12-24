@@ -3,26 +3,19 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import RetroPlayer from "@/app/pulse/components/RetroPlayer";
 import "@testing-library/jest-dom";
 
-// Mock react-icons
-jest.mock("react-icons/fa", () => {
+// Mock lucide-react
+jest.mock("lucide-react", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
-    FaPlay: () => React.createElement("div", { "data-testid": "fa-play" }),
-    FaPause: () => React.createElement("div", { "data-testid": "fa-pause" }),
-    FaStepBackward: () =>
-      React.createElement("div", { "data-testid": "fa-step-backward" }),
-    FaStepForward: () =>
-      React.createElement("div", { "data-testid": "fa-step-forward" }),
-  };
-});
-
-jest.mock("react-icons/md", () => {
-  const React = jest.requireActual<typeof import("react")>("react");
-  return {
-    MdSkipPrevious: () =>
-      React.createElement("div", { "data-testid": "md-skip-previous" }),
-    MdSkipNext: () =>
-      React.createElement("div", { "data-testid": "md-skip-next" }),
+    Play: () => React.createElement("div", { "data-testid": "play-icon" }),
+    Pause: () => React.createElement("div", { "data-testid": "pause-icon" }),
+    Rewind: () => React.createElement("div", { "data-testid": "rewind-icon" }),
+    FastForward: () =>
+      React.createElement("div", { "data-testid": "fast-forward-icon" }),
+    SkipBack: () =>
+      React.createElement("div", { "data-testid": "skip-back-icon" }),
+    SkipForward: () =>
+      React.createElement("div", { "data-testid": "skip-forward-icon" }),
   };
 });
 
@@ -80,40 +73,32 @@ describe("RetroPlayer", () => {
     );
 
     // Check initial state (Play icon should be present)
-    expect(screen.getByTestId("fa-play")).toBeInTheDocument();
-    expect(screen.queryByTestId("fa-pause")).not.toBeInTheDocument();
+    expect(screen.getByTestId("play-icon")).toBeInTheDocument();
+    expect(screen.queryByTestId("pause-icon")).not.toBeInTheDocument();
 
     // Click play button container
-    const playButton = screen.getByTestId("fa-play").parentElement;
-    // Note: closest('button') is better if we click the icon but the icon is a div now.
-    // The button wraps the icon.
-    // In component: <button onClick={togglePlay}> <FaPlay /> </button>
-    // So if we query fa-play, parentElement or closest('button') should work.
-
-    // However, if we click the wrapper, we might need to find the button role.
-    // Let's rely on finding the button that contains the play icon.
-    // Using closest('button') on the icon is reliable.
+    const playButton = screen.getByTestId("play-icon").parentElement;
 
     fireEvent.click(playButton!.closest("button")!);
     expect(defaultProps.togglePlay).toHaveBeenCalledTimes(1);
 
     // Rerender with isPlaying=true
     rerender(<RetroPlayer {...defaultProps} isPlaying={true} />);
-    expect(screen.getByTestId("fa-pause")).toBeInTheDocument();
-    expect(screen.queryByTestId("fa-play")).not.toBeInTheDocument();
+    expect(screen.getByTestId("pause-icon")).toBeInTheDocument();
+    expect(screen.queryByTestId("play-icon")).not.toBeInTheDocument();
   });
 
   it("handles navigation buttons", () => {
     render(<RetroPlayer {...defaultProps} />);
 
     // Previous
-    const prevIcon = screen.getByTestId("md-skip-previous");
+    const prevIcon = screen.getByTestId("skip-back-icon");
     const prevButton = prevIcon.closest("button");
     fireEvent.click(prevButton!);
     expect(defaultProps.onPrev).toHaveBeenCalledTimes(1);
 
     // Next
-    const nextIcon = screen.getByTestId("md-skip-next");
+    const nextIcon = screen.getByTestId("skip-forward-icon");
     const nextButton = nextIcon.closest("button");
     fireEvent.click(nextButton!);
     expect(defaultProps.onNext).toHaveBeenCalledTimes(1);
@@ -123,13 +108,13 @@ describe("RetroPlayer", () => {
     render(<RetroPlayer {...defaultProps} />);
 
     // Seek Backward -15s
-    const backIcon = screen.getByTestId("fa-step-backward");
+    const backIcon = screen.getByTestId("rewind-icon");
     const backButton = backIcon.closest("button");
     fireEvent.click(backButton!);
     expect(defaultProps.onSeek).toHaveBeenCalledWith(-15);
 
     // Seek Forward +15s
-    const fwdIcon = screen.getByTestId("fa-step-forward");
+    const fwdIcon = screen.getByTestId("fast-forward-icon");
     const fwdButton = fwdIcon.closest("button");
     fireEvent.click(fwdButton!);
     expect(defaultProps.onSeek).toHaveBeenCalledWith(15);

@@ -7,11 +7,11 @@ import "@testing-library/jest-dom";
 // Mock dependencies
 jest.mock("@/hooks/data/useDeleteSongMutation");
 
-jest.mock("react-icons/hi", () => {
+jest.mock("lucide-react", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     __esModule: true,
-    HiTrash: () => React.createElement("div", { "data-testid": "hi-trash" }),
+    Trash2: () => React.createElement("div", { "data-testid": "trash-icon" }),
   };
 });
 
@@ -28,7 +28,7 @@ describe("DeleteButton", () => {
 
   it("renders trash icon", () => {
     render(<DeleteButton songId="1" />);
-    expect(screen.getByTestId("hi-trash")).toBeInTheDocument();
+    expect(screen.getByTestId("trash-icon")).toBeInTheDocument();
   });
 
   it("calls delete mutation when clicked", () => {

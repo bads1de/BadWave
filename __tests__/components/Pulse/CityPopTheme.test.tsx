@@ -3,26 +3,19 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import CityPopTheme from "@/app/pulse/components/CityPopTheme";
 import "@testing-library/jest-dom";
 
-// Mock react-icons
-jest.mock("react-icons/fa", () => {
+// Mock lucide-react
+jest.mock("lucide-react", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
-    FaPlay: () => React.createElement("div", { "data-testid": "fa-play" }),
-    FaPause: () => React.createElement("div", { "data-testid": "fa-pause" }),
-    FaStepBackward: () =>
-      React.createElement("div", { "data-testid": "fa-step-backward" }),
-    FaStepForward: () =>
-      React.createElement("div", { "data-testid": "fa-step-forward" }),
-  };
-});
-
-jest.mock("react-icons/md", () => {
-  const React = jest.requireActual<typeof import("react")>("react");
-  return {
-    MdSkipPrevious: () =>
-      React.createElement("div", { "data-testid": "md-skip-previous" }),
-    MdSkipNext: () =>
-      React.createElement("div", { "data-testid": "md-skip-next" }),
+    Play: () => React.createElement("div", { "data-testid": "play-icon" }),
+    Pause: () => React.createElement("div", { "data-testid": "pause-icon" }),
+    Rewind: () => React.createElement("div", { "data-testid": "rewind-icon" }),
+    FastForward: () =>
+      React.createElement("div", { "data-testid": "fast-forward-icon" }),
+    SkipBack: () =>
+      React.createElement("div", { "data-testid": "skip-back-icon" }),
+    SkipForward: () =>
+      React.createElement("div", { "data-testid": "skip-forward-icon" }),
   };
 });
 
@@ -81,7 +74,7 @@ describe("CityPopTheme", () => {
 
   it("handles playback controls", () => {
     render(<CityPopTheme {...defaultProps} />);
-    const playIcon = screen.getByTestId("fa-play");
+    const playIcon = screen.getByTestId("play-icon");
     const playBtn = playIcon.closest("button");
     fireEvent.click(playBtn!);
     expect(defaultProps.togglePlay).toHaveBeenCalled();
@@ -89,7 +82,7 @@ describe("CityPopTheme", () => {
 
   it("handles seek controls", () => {
     render(<CityPopTheme {...defaultProps} />);
-    const backIcon = screen.getByTestId("fa-step-backward");
+    const backIcon = screen.getByTestId("rewind-icon");
     const backBtn = backIcon.closest("button");
     fireEvent.click(backBtn!);
     expect(defaultProps.onSeek).toHaveBeenCalledWith(-10);

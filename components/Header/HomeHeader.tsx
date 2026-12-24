@@ -7,11 +7,9 @@ import { useUser } from "@/hooks/auth/useUser";
 import useAuthModal from "@/hooks/auth/useAuthModal";
 import useLogout from "@/hooks/auth/useLogout";
 import Image from "next/image";
-import { User, LogOut, Menu, X, Home, Search, Settings } from "lucide-react";
+import { User, LogOut, Menu, X, Home, Search, Settings, ListMusic, Heart } from "lucide-react";
 import Link from "next/link";
 import { ROUTES } from "@/constants";
-import { RiPlayListFill } from "react-icons/ri";
-import { FaHeart } from "react-icons/fa";
 
 interface HeaderProps {
   className?: string;
@@ -171,11 +169,11 @@ const HomeHeader: React.FC<HeaderProps> = memo(({ className }) => {
                 { icon: Home, label: "CENTRAL_HUB", href: "/" },
                 { icon: Search, label: "SIGNAL_SCAN", href: ROUTES.SEARCH },
                 {
-                  icon: RiPlayListFill,
+                  icon: ListMusic,
                   label: "DATA_CLUSTERS",
                   href: ROUTES.PLAYLISTS,
                 },
-                { icon: FaHeart, label: "FAVORITE_LOGS", href: ROUTES.LIKED },
+                { icon: Heart, label: "FAVORITE_LOGS", href: ROUTES.LIKED },
                 { icon: Settings, label: "NODE_CONFIG", href: ROUTES.ACCOUNT },
               ].map((item) => (
                 <Link

@@ -3,8 +3,7 @@
 import React, { useState, useEffect, useMemo, memo } from "react";
 import GridBackground from "@/components/common/GridBackground";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Heart, Clock, Music2, ClipboardCopy } from "lucide-react";
-import { MdLyrics } from "react-icons/md";
+import { Play, Heart, Clock, Music2, ClipboardCopy, Mic2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import useGetSongById from "@/hooks/data/useGetSongById";
@@ -308,7 +307,7 @@ const SongContent: React.FC<SongContentProps> = memo(({ songId }) => {
               }`}
             >
               <div className="flex items-center gap-3">
-                <MdLyrics size={18} />
+                <Mic2 size={18} />
                 <span>LYRICS_ENCRYPTION</span>
               </div>
               {activeTab === "lyrics" && (

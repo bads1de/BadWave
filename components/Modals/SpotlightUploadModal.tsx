@@ -2,7 +2,7 @@
 
 import React, { memo, useCallback, useRef } from "react";
 import { useForm, SubmitHandler, FieldValues } from "react-hook-form";
-import { RiVideoLine, RiUploadCloud2Line } from "react-icons/ri";
+import { Video, CloudUpload } from "lucide-react";
 
 import Modal from "./Modal";
 import Input from "@/components/common/Input";
@@ -181,7 +181,7 @@ const SpotlightUploadModal: React.FC = memo(() => {
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
             <div className="p-3 bg-theme-500/10 border border-theme-500/30 group-hover:bg-theme-500/20 transition-all duration-500">
-              <RiUploadCloud2Line className="w-8 h-8 text-theme-500 group-hover:text-white drop-shadow-[0_0_8px_rgba(var(--theme-500),0.5)]" />
+              <CloudUpload className="w-8 h-8 text-theme-500 group-hover:text-white drop-shadow-[0_0_8px_rgba(var(--theme-500),0.5)]" />
             </div>
             <div className="text-center">
               <p className="text-[10px] text-theme-300 font-black tracking-widest group-hover:text-white transition-colors">
@@ -215,7 +215,7 @@ const SpotlightUploadModal: React.FC = memo(() => {
           isLoading={isLoading}
           label="EXECUTE_SYNC"
           loadingLabel="TRANSMITTING..."
-          icon={<RiVideoLine className="w-6 h-6" />}
+          icon={<Video className="w-6 h-6" />}
         />
       </form>
     </Modal>

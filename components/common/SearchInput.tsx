@@ -5,8 +5,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import useDebounce from "@/hooks/utils/useDebounce";
 import { ROUTES } from "@/constants";
-import { BiSearch } from "react-icons/bi";
-import { IoMdClose } from "react-icons/io";
+import { Search, X } from "lucide-react";
 import { useSearchHistoryStore } from "@/hooks/stores/useSearchHistoryStore";
 
 interface SearchInputProps {
@@ -112,7 +111,7 @@ const SearchInput: React.FC<SearchInputProps> = ({
         <div className="absolute top-0 right-0 w-4 h-4 border-t border-r border-theme-500/40 group-focus-within:border-theme-500 pointer-events-none rounded-tr-lg" />
         <div className="absolute bottom-0 left-0 w-4 h-4 border-b border-l border-theme-500/40 group-focus-within:border-theme-500 pointer-events-none rounded-bl-lg" />
         
-        <BiSearch
+        <Search
           className="text-theme-400 group-hover:text-theme-300 group-focus-within:text-theme-500 transition-colors drop-shadow-[0_0_5px_rgba(var(--theme-500),0.5)]"
           size={22}
         />
@@ -131,7 +130,7 @@ const SearchInput: React.FC<SearchInputProps> = ({
             className="p-1.5 rounded-lg hover:bg-theme-500/20 transition-colors border border-transparent hover:border-theme-500/30"
             aria-label="検索をクリア"
           >
-            <IoMdClose
+            <X
               className="text-theme-400 hover:text-white transition-colors"
               size={18}
             />
@@ -163,7 +162,7 @@ const SearchInput: React.FC<SearchInputProps> = ({
                   onClick={() => handleHistoryClick(query)}
                   className="flex-1 flex items-center gap-3 px-3 py-2 text-left text-sm text-theme-300 font-mono hover:text-white min-w-0"
                 >
-                  <BiSearch
+                  <Search
                     className="text-theme-500/60 flex-shrink-0"
                     size={16}
                   />
@@ -174,7 +173,7 @@ const SearchInput: React.FC<SearchInputProps> = ({
                   className="mr-2 p-1 rounded-md opacity-0 group-hover/item:opacity-100 hover:bg-theme-500/30 text-theme-400 hover:text-white transition-all flex-shrink-0 border border-transparent hover:border-theme-500/40"
                   aria-label="履歴を削除"
                 >
-                  <IoMdClose size={14} />
+                  <X size={14} />
                 </button>
               </li>
             ))}

@@ -80,25 +80,6 @@ jest.mock("@/components/Player/Slider", () => {
   };
 });
 
-// react-icons のモック
-// react-icons のモック
-jest.mock("react-icons/bs", () => {
-  const React = jest.requireActual<typeof import("react")>("react");
-  return {
-    BsPlayFill: () =>
-      React.createElement("div", { "data-testid": "play-icon-internal" }),
-    BsPauseFill: () =>
-      React.createElement("div", { "data-testid": "pause-icon-internal" }),
-  };
-});
-
-jest.mock("react-icons/md", () => {
-  const React = jest.requireActual<typeof import("react")>("react");
-  return {
-    MdLyrics: () =>
-      React.createElement("div", { "data-testid": "lyrics-icon" }),
-  };
-});
 
 describe("DesktopPlayer", () => {
   const mockSong: Song = {

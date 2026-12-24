@@ -1,5 +1,5 @@
 import React from "react";
-import { BsPauseFill, BsPlayFill } from "react-icons/bs";
+import { Pause, Play } from "lucide-react";
 import { Playlist, Song } from "@/types";
 
 import DesktopPlayer from "./DesktopPlayer";
@@ -59,7 +59,7 @@ const PlayerContent: React.FC<PlayerContentProps> = React.memo(
     });
 
     // アイコン選択ロジック
-    const Icon = isPlaying ? BsPauseFill : BsPlayFill;
+    const Icon = isPlaying ? Pause : Play;
 
     return (
       <>
