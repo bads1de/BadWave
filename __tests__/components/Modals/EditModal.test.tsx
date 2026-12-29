@@ -29,12 +29,23 @@ jest.mock("@/components/Modals/Modal", () => {
 jest.mock("@/components/Genre/GenreSelect", () => {
   return {
     __esModule: true,
-    default: ({ onGenreChange }: { onGenreChange: (genre: string) => void }) => {
+    default: ({
+      onGenreChange,
+      value,
+    }: {
+      onGenreChange: (genre: string) => void;
+      value?: string;
+    }) => {
       const React = jest.requireActual<typeof import("react")>("react");
-      return React.createElement("button", { 
-        onClick: () => onGenreChange("Rock"),
-        "data-testid": "genre-select" 
-      }, "Select Genre");
+      return React.createElement(
+        "button",
+        {
+          onClick: () => onGenreChange("Rock"),
+          "data-testid": "genre-select",
+          "data-value": value ?? "",
+        },
+        "Select Genre"
+      );
     },
   };
 });
@@ -92,6 +103,38 @@ describe("components/Modals/EditModal", () => {
         genre: ["Rock"],
         currentSong: mockSong,
       }));
+    });
+  });
+
+  it("passes current song genre to GenreSelect and resets form when song changes", async () => {
+    const { rerender } = render(
+      <EditModal song={mockSong} isOpen={true} onClose={mockOnClose} />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("genre-select")).toHaveAttribute(
+        "data-value",
+        "Pop"
+      );
+    });
+
+    const nextSong: Song = {
+      ...mockSong,
+      id: "song-2",
+      title: "Second Title",
+      genre: "Jazz",
+    };
+
+    rerender(<EditModal song={nextSong} isOpen={true} onClose={mockOnClose} />);
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("TRACK_NAME")).toHaveValue(
+        "Second Title"
+      );
+      expect(screen.getByTestId("genre-select")).toHaveAttribute(
+        "data-value",
+        "Jazz"
+      );
     });
   });
 });

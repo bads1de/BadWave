@@ -158,7 +158,7 @@ export default function PulseClient({
     if (isPlaying) {
       audioRef.current.pause();
     } else {
-      audioRef.current.play();
+      audioRef.current.play()?.catch((e) => console.error("Playback failed:", e));
     }
   };
 

@@ -126,6 +126,98 @@ describe("actions/r2", () => {
       expect(result.error).toBe("不正なバケット名です");
       expect(s3Client.send).not.toHaveBeenCalled();
     });
+
+    it("fails if bucket public URL env var is missing instead of returning relative URL", async () => {
+      (requireAdmin as jest.Mock).mockResolvedValue(true);
+      const originalUrl = process.env.R2_SONG_URL;
+      delete process.env.R2_SONG_URL;
+
+      const file = {
+        name: "test.mp3",
+        type: "audio/mpeg",
+        size: 1024,
+        arrayBuffer: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
+      } as unknown as File;
+      const formData = new FormData();
+      formData.get = jest.fn((key: string) => {
+        if (key === "file") return file;
+        if (key === "bucketName") return "song";
+        return null;
+      });
+
+      const result = await uploadFileToR2(formData);
+      process.env.R2_SONG_URL = originalUrl;
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("R2の公開URLが設定されていません");
+      expect(s3Client.send).not.toHaveBeenCalled();
+    });
+
+    it("rejects disallowed MIME type or extension for the target bucket", async () => {
+      (requireAdmin as jest.Mock).mockResolvedValue(true);
+      const originalImageUrl = process.env.R2_IMAGE_URL;
+      process.env.R2_IMAGE_URL = "https://img.example.com";
+
+      const htmlFile = {
+        name: "evil.html",
+        type: "text/html",
+        size: 100,
+        arrayBuffer: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
+      } as unknown as File;
+      const svgFile = {
+        name: "xss.svg",
+        type: "image/svg+xml",
+        size: 100,
+        arrayBuffer: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
+      } as unknown as File;
+
+      const songFormData = new FormData();
+      songFormData.get = jest.fn((key: string) => {
+        if (key === "file") return htmlFile;
+        if (key === "bucketName") return "song";
+        return null;
+      });
+      const imageFormData = new FormData();
+      imageFormData.get = jest.fn((key: string) => {
+        if (key === "file") return svgFile;
+        if (key === "bucketName") return "image";
+        return null;
+      });
+
+      const songResult = await uploadFileToR2(songFormData);
+      const imageResult = await uploadFileToR2(imageFormData);
+      process.env.R2_IMAGE_URL = originalImageUrl;
+
+      expect(songResult.success).toBe(false);
+      expect(songResult.error).toBe("サポートされていないファイル形式です");
+      expect(imageResult.success).toBe(false);
+      expect(imageResult.error).toBe("サポートされていないファイル形式です");
+      expect(s3Client.send).not.toHaveBeenCalled();
+    });
+
+    it("does not send ACL public-read header to R2", async () => {
+      (requireAdmin as jest.Mock).mockResolvedValue(true);
+      (s3Client.send as jest.Mock).mockResolvedValue({});
+
+      const file = {
+        name: "test.mp3",
+        type: "audio/mpeg",
+        size: 1024,
+        arrayBuffer: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
+      } as unknown as File;
+      const formData = new FormData();
+      formData.get = jest.fn((key: string) => {
+        if (key === "file") return file;
+        if (key === "bucketName") return "song";
+        return null;
+      });
+
+      await uploadFileToR2(formData);
+
+      expect(PutObjectCommand).toHaveBeenCalledWith(
+        expect.not.objectContaining({ ACL: expect.anything() })
+      );
+    });
   });
 
   describe("deleteFileFromR2", () => {

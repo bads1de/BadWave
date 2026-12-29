@@ -233,4 +233,108 @@ describe("AccountModal", () => {
       );
     });
   });
+
+  it("user prop が更新された場合に表示名・アバターが追従すること", () => {
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <AccountModal {...mockProps} user={null} isOpen={false} />
+      </QueryClientProvider>
+    );
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <AccountModal {...mockProps} user={mockUser} isOpen={true} />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByPlaceholderText("INPUT_NEW_NAME")).toHaveValue(
+      "Test User"
+    );
+
+    const fileInput = screen.getByLabelText(/UPDATE_BIO_SCAN/);
+    const file = new File(["dummy"], "avatar.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    expect(mockUpdateAvatar.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentAvatarUrl: "https://example.com/avatar.jpg",
+      }),
+      expect.any(Object)
+    );
+  });
+
+  it("getSession が error を返した場合は console.error を記録しパスワードフォームを表示しないこと", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const sessionError = new Error("Session error");
+    (createClient as jest.Mock).mockReturnValue({
+      auth: {
+        getSession: jest.fn().mockResolvedValue({
+          data: { session: null },
+          error: sessionError,
+        }),
+      },
+    });
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(consoleSpy).toHaveBeenCalledWith(
+        "Failed to get session:",
+        sessionError
+      );
+    });
+    expect(screen.queryByTestId("password-form")).not.toBeInTheDocument();
+    consoleSpy.mockRestore();
+  });
+
+  it("getSession が reject しても未処理例外にならず console.error を記録すること", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const networkError = new Error("Network error");
+    (createClient as jest.Mock).mockReturnValue({
+      auth: {
+        getSession: jest.fn().mockRejectedValue(networkError),
+      },
+    });
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(consoleSpy).toHaveBeenCalledWith(
+        "Failed to get session:",
+        networkError
+      );
+    });
+    expect(screen.queryByTestId("password-form")).not.toBeInTheDocument();
+    consoleSpy.mockRestore();
+  });
+
+  it("unmount 後に getSession が失敗しても console.error を呼ばないこと", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    let rejectSession!: (reason?: unknown) => void;
+    (createClient as jest.Mock).mockReturnValue({
+      auth: {
+        getSession: jest.fn(
+          () =>
+            new Promise((_resolve, reject) => {
+              rejectSession = reject;
+            })
+        ),
+      },
+    });
+
+    const { unmount } = renderComponent();
+    unmount();
+
+    rejectSession(new Error("Late session failure"));
+    await Promise.resolve();
+
+    expect(consoleSpy).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
 });

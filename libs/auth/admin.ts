@@ -13,7 +13,10 @@ export const getAdminUserIds = (): string[] => {
     return [];
   }
 
-  return adminIds.split(",").map((id) => id.trim());
+  return adminIds
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
 };
 
 /**

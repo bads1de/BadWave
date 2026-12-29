@@ -13,8 +13,10 @@ interface SearchProps {
 
 const Search = async (props: SearchProps) => {
   const searchParams = await props.searchParams;
-  const { songs } = await getSongsByTitle(searchParams.title);
-  const { playlists } = await getPlaylistsByTitle(searchParams.title);
+  const [{ songs }, { playlists }] = await Promise.all([
+    getSongsByTitle(searchParams.title),
+    getPlaylistsByTitle(searchParams.title),
+  ]);
 
   return (
     <div className="bg-[#0a0a0f] h-full w-full overflow-hidden overflow-y-auto custom-scrollbar font-mono">

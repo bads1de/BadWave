@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import UploadModal from "@/components/Modals/UploadModal";
 import useUploadModal from "@/hooks/modal/useUploadModal";
@@ -35,12 +35,23 @@ jest.mock("@/components/Modals/Modal", () => {
 jest.mock("@/components/Genre/GenreSelect", () => {
   return {
     __esModule: true,
-    default: ({ onGenreChange }: { onGenreChange: (genre: string) => void }) => {
+    default: ({
+      onGenreChange,
+      value,
+    }: {
+      onGenreChange: (genre: string) => void;
+      value?: string;
+    }) => {
       const React = jest.requireActual<typeof import("react")>("react");
-      return React.createElement("button", {
-        onClick: () => onGenreChange("Pop"),
-        "data-testid": "genre-select"
-      }, "Select Genre");
+      return React.createElement(
+        "button",
+        {
+          onClick: () => onGenreChange("Pop"),
+          "data-testid": "genre-select",
+          "data-value": value ?? "",
+        },
+        "Select Genre"
+      );
     },
   };
 });
@@ -116,6 +127,48 @@ describe("components/Modals/UploadModal", () => {
         songFile: expect.any(File),
         imageFile: expect.any(File),
       }));
+    });
+  });
+
+  it("resets selected genre when modal closes", async () => {
+    const React = jest.requireActual<typeof import("react")>("react");
+    let storeIsOpen = true;
+    const listeners = new Set<() => void>();
+    const setStoreOpen = (next: boolean) => {
+      storeIsOpen = next;
+      listeners.forEach((l) => l());
+    };
+
+    (useUploadModal as unknown as jest.Mock).mockImplementation(() => {
+      const isOpen = React.useSyncExternalStore(
+        (listener: () => void) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        () => storeIsOpen
+      );
+      return { isOpen, onClose: mockOnClose };
+    });
+
+    render(<UploadModal />);
+    fireEvent.click(screen.getByTestId("genre-select"));
+    expect(screen.getByTestId("genre-select")).toHaveAttribute(
+      "data-value",
+      "Pop"
+    );
+
+    act(() => {
+      setStoreOpen(false);
+    });
+    act(() => {
+      setStoreOpen(true);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("genre-select")).toHaveAttribute(
+        "data-value",
+        ""
+      );
     });
   });
 });

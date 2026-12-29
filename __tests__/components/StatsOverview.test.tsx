@@ -1,6 +1,7 @@
 import React from "react";
 import { render } from "@testing-library/react";
 import StatsOverview from "@/app/account/components/StatsOverview";
+import useStats from "@/hooks/data/useStats";
 
 // Mock dependencies
 jest.mock("recharts", () => {
@@ -32,17 +33,7 @@ jest.mock("lucide-react", () => {
 
 jest.mock("@/hooks/data/useStats", () => ({
   __esModule: true,
-  default: () => ({
-    stats: {
-      hourly_activity: [],
-      streak: 0,
-      genre_stats: [],
-      weekly_activity: [],
-      top_songs: [],
-      daily_activity: [],
-    },
-    isLoading: false,
-  }),
+  default: jest.fn(),
 }));
 
 jest.mock("@/hooks/stores/useColorSchemeStore", () => ({
@@ -65,7 +56,48 @@ jest.mock("@/app/account/components/ContributionHeatmap", () => {
 });
 
 describe("StatsOverview", () => {
+  beforeEach(() => {
+    (useStats as jest.Mock).mockReturnValue({
+      stats: {
+        hourly_activity: [],
+        streak: 0,
+        genre_stats: [],
+        weekly_activity: [],
+        top_songs: [],
+        daily_activity: [],
+      },
+      isLoading: false,
+    });
+  });
+
   it("should render without crashing", () => {
+    const { getByText } = render(<StatsOverview />);
+    expect(getByText(/TOTAL_PLAYS/i)).toBeInTheDocument();
+  });
+
+  it("範囲外や非整数の hour / day_of_week が含まれていてもクラッシュしない", () => {
+    (useStats as jest.Mock).mockReturnValue({
+      stats: {
+        hourly_activity: [
+          { hour: -1, count: 2 },
+          { hour: 24, count: 3 },
+          { hour: 1.5, count: 1 },
+          { hour: 10, count: 5 },
+        ],
+        streak: 1,
+        genre_stats: [],
+        weekly_activity: [
+          { day_of_week: -1, count: 2 },
+          { day_of_week: 7, count: 4 },
+          { day_of_week: 2.5, count: 1 },
+          { day_of_week: 3, count: 6 },
+        ],
+        top_songs: [],
+        daily_activity: [],
+      },
+      isLoading: false,
+    });
+
     const { getByText } = render(<StatsOverview />);
     expect(getByText(/TOTAL_PLAYS/i)).toBeInTheDocument();
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import GridBackground from "@/components/common/GridBackground";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -8,7 +8,6 @@ import { ArrowLeft } from "lucide-react";
 
 import useGetAllSongsPaginated from "@/hooks/data/useGetAllSongsPaginated";
 import useOnPlay from "@/hooks/player/useOnPlay";
-import usePlayer from "@/hooks/player/usePlayer";
 
 import SongItem from "@/components/Song/SongItem";
 import SongItemSkeleton from "@/components/Song/SongItemSkeleton";
@@ -25,6 +24,7 @@ const PAGE_SIZE = 24;
  */
 export default function AllSongsPage() {
   const [page, setPage] = useState(0);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // データ取得（TanStack Queryでキャッシュ管理）
   const { songs, totalPages, isLoading } = useGetAllSongsPaginated(
@@ -32,19 +32,17 @@ export default function AllSongsPage() {
     PAGE_SIZE,
   );
 
-  // 再生機能
-  const setId = usePlayer((state) => state.setId);
+  // 再生機能（useOnPlay 内部のデバウンスを経由させる）
   const onPlay = useOnPlay(songs);
 
   const handlePlay = (id: string) => {
     onPlay(id);
-    setId(id);
   };
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
-    // ページ変更時にトップにスクロール
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    // ページ変更時に実際のスクロールコンテナをトップへ戻す
+    scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const containerVariants = {
@@ -62,7 +60,10 @@ export default function AllSongsPage() {
       {/* グローバル装飾 */}
       <GridBackground cellSize="100px 100px" lineOpacity={0.5} opacity={0.02} />
 
-      <div className="w-full h-full overflow-y-auto custom-scrollbar relative z-10">
+      <div
+        ref={scrollContainerRef}
+        className="w-full h-full overflow-y-auto custom-scrollbar relative z-10"
+      >
         <main className="px-8 py-12 pb-32 max-w-[1600px] mx-auto">
           {/* ヘッダー (HUD Style) */}
           <div className="mb-12 border-l-4 border-theme-500 pl-6 relative">

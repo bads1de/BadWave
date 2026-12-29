@@ -13,8 +13,10 @@ const PlaylistPage = async (props: {
   const params = await props.params;
   const { id: playlistId } = params;
 
-  const playlist = await getPlaylist(playlistId);
-  const songs = await getPlaylistSongs(playlistId);
+  const [playlist, songs] = await Promise.all([
+    getPlaylist(playlistId),
+    getPlaylistSongs(playlistId),
+  ]);
 
   if (!playlist) {
     return notFound();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, SubmitHandler } from "react-hook-form";
 import Image from "next/image";
 
@@ -47,11 +47,19 @@ const EditModal = ({ song, isOpen, onClose }: EditModalProps) => {
       },
     });
   // モーダルが開いたとき・曲が変わったときにフォームをリセットする
-  // (レンダー中の状態調整パターン: React公式ドキュメント推奨)
+  // React state はレンダー中の状態調整パターン、RHF reset() は useEffect で分離する
   const [prevSongKey, setPrevSongKey] = useState("");
+  const prevResetKeyRef = useRef("");
   const songKey = `${song.id}-${isOpen}`;
   if (songKey !== prevSongKey) {
     setPrevSongKey(songKey);
+    if (isOpen) {
+      setSelectedGenres(song.genre ? parseGenres(song.genre) : []);
+    }
+  }
+  useEffect(() => {
+    if (songKey === prevResetKeyRef.current) return;
+    prevResetKeyRef.current = songKey;
     if (isOpen) {
       reset({
         id: song.id,
@@ -67,9 +75,8 @@ const EditModal = ({ song, isOpen, onClose }: EditModalProps) => {
         song: undefined,
         image: undefined,
       });
-      setSelectedGenres(song.genre ? parseGenres(song.genre) : []);
     }
-  }
+  }, [isOpen, song, songKey, reset]);
 
   const onSubmit: SubmitHandler<EditFormValues> = async (values) => {
     try {
@@ -165,6 +172,7 @@ const EditModal = ({ song, isOpen, onClose }: EditModalProps) => {
           <div className="space-y-1">
             <label className="text-[10px] text-theme-500 font-bold uppercase tracking-widest">[ SECTOR_LINK ]</label>
             <GenreSelect
+              value={selectedGenres[0] ?? ""}
               onGenreChange={(genres: string) => setSelectedGenres([genres])}
             />
           </div>

@@ -63,6 +63,7 @@ const UploadModal: React.FC = memo(() => {
 
   const resetForm = useCallback(() => {
     reset();
+    setSelectedGenres([]);
     clearImagePreview();
     clearAudioPreview();
   }, [reset, clearImagePreview, clearAudioPreview]);
@@ -221,6 +222,7 @@ const UploadModal: React.FC = memo(() => {
               [ SECTOR_INDEX ]
             </label>
             <GenreSelect
+              value={selectedGenres[0] ?? ""}
               onGenreChange={(genres: string) => setSelectedGenres([genres])}
             />
           </div>

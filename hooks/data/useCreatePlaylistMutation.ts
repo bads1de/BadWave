@@ -35,9 +35,14 @@ const useCreatePlaylistMutation = (playlistModal: ModalHook) => {
 
   return useMutation({
     mutationFn: async ({ title }: CreatePlaylistParams) => {
-      if (!title || !user) {
+      if (!title.trim()) {
         toast.error(ERROR_MESSAGES.TITLE_REQUIRED);
         throw new Error(ERROR_MESSAGES.TITLE_REQUIRED);
+      }
+
+      if (!user) {
+        toast.error(ERROR_MESSAGES.LOGIN_REQUIRED);
+        throw new Error(ERROR_MESSAGES.LOGIN_REQUIRED);
       }
 
       // プレイリストを作成
@@ -55,8 +60,12 @@ const useCreatePlaylistMutation = (playlistModal: ModalHook) => {
 
       return { title };
     },
-    onMutate: ({ title }) =>
-      applyOptimisticUpdate<Playlist[]>(
+    onMutate: async ({ title }) => {
+      if (!title.trim() || !user) {
+        return undefined;
+      }
+
+      return applyOptimisticUpdate<Playlist[]>(
         queryClient,
         PLAYLISTS_QUERY_KEY,
         (old) => [
@@ -65,12 +74,13 @@ const useCreatePlaylistMutation = (playlistModal: ModalHook) => {
             id: `temp_${Date.now()}`,
             title,
             is_public: false,
-            user_id: user?.id ?? "",
-            user_name: user?.full_name,
+            user_id: user.id,
+            user_name: user.full_name,
             created_at: new Date().toISOString(),
           },
         ]
-      ),
+      );
+    },
     onSuccess: () => {
       // キャッシュを無効化
       queryClient.invalidateQueries({ queryKey: PLAYLISTS_QUERY_KEY });

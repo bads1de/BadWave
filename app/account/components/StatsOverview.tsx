@@ -54,7 +54,9 @@ const StatsOverview: React.FC = memo(() => {
   const hourlyData = !stats?.hourly_activity
     ? []
     : stats.hourly_activity.reduce((acc, item) => {
-        acc[item.hour].count = item.count;
+        if (Number.isInteger(item.hour) && item.hour >= 0 && item.hour < 24) {
+          acc[item.hour].count = item.count;
+        }
         return acc;
       }, fullHourlyData);
 
@@ -82,7 +84,13 @@ const StatsOverview: React.FC = memo(() => {
   const weeklyData = !stats?.weekly_activity
     ? fullWeeklyData
     : stats.weekly_activity.reduce((acc, item) => {
-        acc[item.day_of_week].count = item.count;
+        if (
+          Number.isInteger(item.day_of_week) &&
+          item.day_of_week >= 0 &&
+          item.day_of_week < DAY_NAMES.length
+        ) {
+          acc[item.day_of_week].count = item.count;
+        }
         return acc;
       }, fullWeeklyData);
 

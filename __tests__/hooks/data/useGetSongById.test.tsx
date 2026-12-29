@@ -98,4 +98,28 @@ describe("useGetSongById", () => {
     expect(result.current.error).toBeDefined();
     expect(result.current.error?.message).toContain("Database Error");
   });
+
+  it("should return undefined when song is not found (maybeSingle returns null)", async () => {
+    const mockMaybeSingle = jest.fn().mockResolvedValue({
+      data: null,
+      error: null,
+    });
+    const mockEq = jest.fn(() => ({ maybeSingle: mockMaybeSingle }));
+    const mockSelect = jest.fn(() => ({ eq: mockEq }));
+
+    mockSupabase.from.mockReturnValue({ select: mockSelect });
+
+    const { result } = renderHook(() => useGetSongById("missing-id"), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.song).toBeUndefined();
+  });
 });

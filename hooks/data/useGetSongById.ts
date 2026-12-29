@@ -21,9 +21,9 @@ const useGetSongById = (id?: string) => {
     error,
   } = useQuery({
     queryKey: [CACHED_QUERIES.songById, id],
-    queryFn: async () => {
+    queryFn: async (): Promise<Song | null> => {
       if (!id) {
-        return undefined;
+        return null;
       }
 
       const { data, error } = await supabaseClient
@@ -36,7 +36,8 @@ const useGetSongById = (id?: string) => {
         throw new Error(`Failed to load song: ${getErrorMessage(error)}`);
       }
 
-      return data as Song;
+      // TanStack Query v5 は queryFn の undefined 返却をエラー扱いするため null を返す
+      return (data as Song | null) ?? null;
     },
     staleTime: CACHE_CONFIG.staleTime,
     gcTime: CACHE_CONFIG.gcTime,
@@ -47,7 +48,7 @@ const useGetSongById = (id?: string) => {
   });
 
 
-  return { isLoading, song, error };
+  return { isLoading, song: song ?? undefined, error };
 };
 
 export default useGetSongById;

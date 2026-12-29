@@ -18,7 +18,7 @@ const GenreSelect: React.FC<GenreSelectProps> = ({
 }) => {
   return (
     <RadixSelect.Root
-      defaultValue={value}
+      value={value || undefined}
       onValueChange={onGenreChange}
       disabled={disabled}
     >

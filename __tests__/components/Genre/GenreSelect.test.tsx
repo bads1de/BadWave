@@ -2,8 +2,14 @@ import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import GenreSelect from "@/components/Genre/GenreSelect";
 
+const mockRootProps = jest.fn();
+
 jest.mock("@radix-ui/react-select", () => ({
-  Root: "div",
+  Root: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) => {
+    mockRootProps(props);
+    const React = jest.requireActual<typeof import("react")>("react");
+    return React.createElement("div", null, children);
+  },
   Trigger: "button",
   Value: "span",
   Icon: "span",
@@ -53,7 +59,22 @@ describe("components/Genre/GenreSelect", () => {
   });
 
   it("初期値が設定できる", () => {
-    const { container } = render(<GenreSelect {...defaultProps} value="electronic" />);
-    expect(container.firstChild).toBeInTheDocument();
+    mockRootProps.mockClear();
+    const { rerender } = render(
+      <GenreSelect {...defaultProps} value="electronic" />
+    );
+    expect(mockRootProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ value: "electronic" })
+    );
+
+    rerender(<GenreSelect {...defaultProps} value="rock" />);
+    expect(mockRootProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ value: "rock" })
+    );
+
+    rerender(<GenreSelect {...defaultProps} value="" />);
+    expect(mockRootProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ value: undefined })
+    );
   });
 });

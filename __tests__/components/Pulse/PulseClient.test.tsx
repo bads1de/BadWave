@@ -21,6 +21,7 @@ jest.mock("@/app/pulse/components/VaporwaveTheme", () => {
     default: function VaporwaveTheme(props: {
       handleNextPulse: () => void;
       handleStart: () => void;
+      togglePlay: () => void;
     }) {
       return React.createElement(
         "div",
@@ -35,6 +36,11 @@ jest.mock("@/app/pulse/components/VaporwaveTheme", () => {
           "button",
           { onClick: props.handleStart, "data-testid": "start-btn" },
           "Start"
+        ),
+        React.createElement(
+          "button",
+          { onClick: props.togglePlay, "data-testid": "toggle-btn" },
+          "Toggle"
         )
       );
     },
@@ -151,5 +157,25 @@ describe("PulseClient", () => {
 
     unmount();
     expect(closeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs error when togglePlay play() rejects", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const playError = new Error("Play blocked");
+    window.HTMLMediaElement.prototype.play = jest
+      .fn()
+      .mockRejectedValue(playError);
+
+    render(<PulseClient pulses={[mockPulses[0]]} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("toggle-btn"));
+      await Promise.resolve();
+    });
+
+    expect(consoleSpy).toHaveBeenCalledWith("Playback failed:", playError);
+    consoleSpy.mockRestore();
   });
 });

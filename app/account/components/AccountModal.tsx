@@ -37,19 +37,48 @@ const AccountModal = ({ isOpen, onClose, user }: AccountModalProps) => {
     updateAvatar.isPending ||
     updatePassword.isPending;
 
+  // 常時マウント下でも user 更新・モーダル再オープン時にフォーム状態を同期する
+  // (レンダー中の状態調整パターン: React 19 / react-hooks/set-state-in-effect 準拠)
+  const userSyncKey = `${isOpen}-${user?.id ?? ""}-${user?.full_name ?? ""}-${user?.avatar_url ?? ""}`;
+  const [prevUserSyncKey, setPrevUserSyncKey] = useState(userSyncKey);
+  if (userSyncKey !== prevUserSyncKey) {
+    setPrevUserSyncKey(userSyncKey);
+    setNewFullName(user?.full_name || "");
+    setCurrentAvatar(user?.avatar_url);
+  }
+
   useEffect(() => {
+    let cancelled = false;
+
     // ユーザーの認証プロバイダーを確認する関数
     const checkAuthProvider = async () => {
-      // 現在のセッション情報を取得
-      const {
-        data: { session },
-      } = await supabaseClient.auth.getSession();
-      // プロバイダーがパスワード認証の場合のみtrue
-      setIsPasswordAuthUser(session?.user?.app_metadata?.provider === "email");
+      try {
+        // 現在のセッション情報を取得
+        const {
+          data: { session },
+          error,
+        } = await supabaseClient.auth.getSession();
+        if (cancelled) return;
+        if (error) {
+          console.error("Failed to get session:", error);
+          setIsPasswordAuthUser(false);
+          return;
+        }
+        // プロバイダーがパスワード認証の場合のみtrue
+        setIsPasswordAuthUser(session?.user?.app_metadata?.provider === "email");
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Failed to get session:", error);
+        setIsPasswordAuthUser(false);
+      }
     };
 
     // コンポーネントマウント時に認証プロバイダーを確認
     checkAuthProvider();
+
+    return () => {
+      cancelled = true;
+    };
   }, [supabaseClient]);
 
   // プロフィール情報更新処理

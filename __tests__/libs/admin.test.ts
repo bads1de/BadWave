@@ -48,6 +48,13 @@ describe("admin", () => {
       const result = getAdminUserIds();
       expect(result).toEqual(["user-123", "user-456", "user-789"]);
     });
+
+    it("空要素や末尾カンマを除去する", () => {
+      process.env.ADMIN_USER_IDS = "user-123, , user-456,";
+      expect(getAdminUserIds()).toEqual(["user-123", "user-456"]);
+      process.env.ADMIN_USER_IDS = " ,  ";
+      expect(getAdminUserIds()).toEqual([]);
+    });
   });
 
   describe("isAdmin", () => {
