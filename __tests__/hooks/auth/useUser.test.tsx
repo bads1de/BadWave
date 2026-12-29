@@ -231,4 +231,100 @@ describe("hooks/auth/useUser", () => {
       queryKey: [CACHED_QUERIES.likeStatus],
     });
   });
+
+  it("getSession が error を返した場合は console.error を記録し未認証でロード完了する", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const sessionError = new Error("Session expired");
+
+    mockGetSession.mockResolvedValue({
+      data: { session: null },
+      error: sessionError,
+    });
+
+    const { result } = renderHook(() => useUser(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(consoleSpy).toHaveBeenCalledWith(
+      "Failed to get session:",
+      sessionError
+    );
+    expect(result.current.user).toBeNull();
+    expect(result.current.accessToken).toBeNull();
+    consoleSpy.mockRestore();
+  });
+
+  it("getSession が reject しても未処理例外にならず未認証でロード完了する", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const networkError = new Error("Network failure");
+
+    mockGetSession.mockRejectedValue(networkError);
+
+    const { result } = renderHook(() => useUser(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(consoleSpy).toHaveBeenCalledWith(
+      "Failed to get session:",
+      networkError
+    );
+    expect(result.current.user).toBeNull();
+    expect(result.current.accessToken).toBeNull();
+    consoleSpy.mockRestore();
+  });
+
+  it("unmount 後に getSession が失敗・解決しても console.error や state 更新を行わない", async () => {
+    const consoleSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    let rejectSession!: (reason?: unknown) => void;
+    mockGetSession.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectSession = reject;
+      })
+    );
+
+    const { unmount } = renderHook(() => useUser(), { wrapper });
+    unmount();
+
+    await act(async () => {
+      rejectSession(new Error("Late failure"));
+      await Promise.resolve();
+    });
+
+    expect(consoleSpy).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+
+  it("unmount 後に onAuthStateChange が発火してもキャッシュ操作を行わない", async () => {
+    mockGetSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "token-1",
+          user: { id: "user-1", email: "user1@example.com" },
+        },
+      },
+    });
+
+    const { result, unmount } = renderHook(() => useUser(), { wrapper });
+    await waitFor(() => expect(result.current.user?.id).toBe("user-1"));
+
+    const authCallback = mockOnAuthStateChange.mock.calls[0][0];
+    unmount();
+
+    act(() => {
+      authCallback("SIGNED_OUT", null);
+    });
+
+    expect(mockCancelQueries).not.toHaveBeenCalled();
+    expect(mockRemoveQueries).not.toHaveBeenCalled();
+  });
 });

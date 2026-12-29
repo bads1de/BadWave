@@ -76,4 +76,22 @@ describe("updateSession", () => {
     );
     expect(result.user).toEqual({ id: "test-user" });
   });
+
+  it("should fall back to null user when getUser throws", async () => {
+    mockSupabase.auth.getUser.mockRejectedValue(new Error("Network error"));
+
+    const result = await updateSession(mockRequest as unknown as NextRequest);
+
+    expect(result.user).toBeNull();
+    expect(result.response).toBeDefined();
+  });
+
+  it("should return null user when getUser returns no user", async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+
+    const result = await updateSession(mockRequest as unknown as NextRequest);
+
+    expect(result.user).toBeNull();
+    expect(result.response).toBeDefined();
+  });
 });

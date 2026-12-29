@@ -81,14 +81,26 @@ export const MyUserContextProvider = (props: Props) => {
    * 初期セッションの取得と認証状態の変更を監視する
    */
   useEffect(() => {
+    let cancelled = false;
+
     const getSession = async () => {
       try {
-        const { data } = await supabase.auth.getSession();
+        const { data, error } = await supabase.auth.getSession();
+        if (cancelled) return;
+        if (error) {
+          console.error("Failed to get session:", error);
+          return;
+        }
         lastUserIdRef.current = data.session?.user?.id ?? null;
         setSession(data.session);
         setUser(data.session?.user ?? null);
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Failed to get session:", error);
       } finally {
-        setIsSessionLoaded(true);
+        if (!cancelled) {
+          setIsSessionLoaded(true);
+        }
       }
     };
 
@@ -97,6 +109,7 @@ export const MyUserContextProvider = (props: Props) => {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      if (cancelled) return;
       const nextUserId = session?.user?.id ?? null;
       const isAccountSwitch =
         lastUserIdRef.current !== null &&
@@ -117,6 +130,7 @@ export const MyUserContextProvider = (props: Props) => {
     });
 
     return () => {
+      cancelled = true;
       subscription.unsubscribe();
     };
   }, [supabase, queryClient]);
