@@ -163,6 +163,7 @@ const useEditSongMutation = (editModal: ModalHook) => {
     },
     onSuccess: ({ id }) => {
       // 関連するキャッシュを無効化
+      queryClient.invalidateQueries({ queryKey: [CACHED_QUERIES.media] });
       queryClient.invalidateQueries({
         queryKey: [CACHED_QUERIES.songById, id],
       });

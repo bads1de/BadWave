@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useUser } from "@/hooks/auth/useUser";
 import { createClient } from "@/libs/supabase/client";
+import { deleteFileFromR2 } from "@/actions/r2";
 import { uploadFile } from "@/libs/storage/upload";
 import { requireAdminPermission } from "@/libs/auth/requireAdmin";
 import { CACHED_QUERIES, TABLES } from "@/constants";
@@ -72,6 +73,10 @@ const useSpotlightUploadMutation = (
       });
 
       if (error) {
+        const videoKey = videoUrl.split("/").pop();
+        if (videoKey) {
+          await Promise.allSettled([deleteFileFromR2("spotlight", videoKey)]);
+        }
         toast.error(getErrorMessage(error));
         throw new Error(getErrorMessage(error));
       }

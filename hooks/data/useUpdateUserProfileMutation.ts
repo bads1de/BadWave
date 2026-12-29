@@ -4,8 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/libs/supabase/client";
-import { deleteFileFromR2 } from "@/actions/r2";
-import { uploadFile } from "@/libs/storage/upload";
+import { uploadAvatarToR2, deleteAvatarFromR2 } from "@/actions/r2";
 import { CACHED_QUERIES, TABLES } from "@/constants";
 import { ERROR_MESSAGES } from "@/constants/errorMessages";
 import { getErrorMessage } from "@/libs/utils/error";
@@ -89,11 +88,19 @@ const useUpdateUserProfileMutation = (accountModal: ModalHook) => {
       }
 
       // 1. 新しいアバター画像を先にアップロードする（失敗時に旧アバターが消えないようにする）
-      let avatarUrl: string | null;
+      let avatarUrl: string | null = null;
       try {
-        avatarUrl = await uploadFile(avatarFile, "image", `avatar-${userId}`);
-      } catch {
-        throw new Error(ERROR_MESSAGES.UPLOAD_FAILED);
+        const formData = new FormData();
+        formData.append("file", avatarFile);
+        const uploadResult = await uploadAvatarToR2(formData);
+        if (!uploadResult.success) {
+          throw new Error(uploadResult.error || ERROR_MESSAGES.UPLOAD_FAILED);
+        }
+        avatarUrl = uploadResult.url || null;
+      } catch (uploadError) {
+        throw new Error(
+          getErrorMessage(uploadError, ERROR_MESSAGES.UPLOAD_FAILED)
+        );
       }
 
       if (!avatarUrl) {
@@ -110,7 +117,7 @@ const useUpdateUserProfileMutation = (accountModal: ModalHook) => {
         // DB更新失敗時は新しく上げたアバターをベストエフォートで削除
         const uploadedKey = avatarUrl.split("/").pop();
         if (uploadedKey) {
-          await deleteFileFromR2("image", uploadedKey).catch((cleanupError) => {
+          await deleteAvatarFromR2(uploadedKey).catch((cleanupError) => {
             console.error("ロールバック削除に失敗しました", cleanupError);
           });
         }
@@ -121,8 +128,11 @@ const useUpdateUserProfileMutation = (accountModal: ModalHook) => {
       if (currentAvatarUrl) {
         try {
           const oldFilePath = currentAvatarUrl.split("/").pop();
-          if (oldFilePath) {
-            await deleteFileFromR2("image", oldFilePath);
+          if (oldFilePath && oldFilePath.startsWith(`avatar-${userId}-`)) {
+            const deleteResult = await deleteAvatarFromR2(oldFilePath);
+            if (!deleteResult.success) {
+              console.error("画像の削除に失敗しました", deleteResult.error);
+            }
           }
         } catch (deleteError) {
           console.error("画像の削除に失敗しました", deleteError);

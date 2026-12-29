@@ -1,6 +1,6 @@
 import useUpdateUserProfileMutation from "@/hooks/data/useUpdateUserProfileMutation";
 import { createClient } from "@/libs/supabase/client";
-import { uploadFileToR2, deleteFileFromR2 } from "@/actions/r2";
+import { uploadAvatarToR2, deleteAvatarFromR2 } from "@/actions/r2";
 import { renderHookWithQueryClient } from "../../test-utils";
 
 jest.mock("@/libs/supabase/client", () => ({
@@ -56,11 +56,11 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
     };
     (createClient as jest.Mock).mockReturnValue(mockSupabase);
 
-    (uploadFileToR2 as jest.Mock).mockResolvedValue({
+    (uploadAvatarToR2 as jest.Mock).mockResolvedValue({
       success: true,
-      url: "new-avatar-url",
+      url: "https://img.example.com/avatar-user-1-new-avatar.png",
     });
-    (deleteFileFromR2 as jest.Mock).mockResolvedValue({ success: true });
+    (deleteAvatarFromR2 as jest.Mock).mockResolvedValue({ success: true });
   });
 
   describe("updateProfile", () => {
@@ -128,17 +128,42 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
       await result.current.updateAvatar.mutateAsync({
         userId: "user-1",
         avatarFile: file,
-        currentAvatarUrl: "old-avatar.png",
+        currentAvatarUrl: "https://img.example.com/avatar-user-1-old-avatar.png",
       });
 
-      expect(uploadFileToR2).toHaveBeenCalled();
-      expect(mockUpdate).toHaveBeenCalledWith({ avatar_url: "new-avatar-url" });
-      expect(deleteFileFromR2).toHaveBeenCalledWith("image", "old-avatar.png");
-      const uploadOrder = (uploadFileToR2 as jest.Mock).mock.invocationCallOrder[0];
+      expect(uploadAvatarToR2).toHaveBeenCalled();
+      expect(mockUpdate).toHaveBeenCalledWith({
+        avatar_url: "https://img.example.com/avatar-user-1-new-avatar.png",
+      });
+      expect(deleteAvatarFromR2).toHaveBeenCalledWith(
+        "avatar-user-1-old-avatar.png"
+      );
+      const uploadOrder = (uploadAvatarToR2 as jest.Mock).mock
+        .invocationCallOrder[0];
       const updateOrder = mockUpdate.mock.invocationCallOrder[0];
-      const deleteOrder = (deleteFileFromR2 as jest.Mock).mock.invocationCallOrder[0];
+      const deleteOrder = (deleteAvatarFromR2 as jest.Mock).mock
+        .invocationCallOrder[0];
       expect(uploadOrder).toBeLessThan(updateOrder);
       expect(updateOrder).toBeLessThan(deleteOrder);
+    });
+
+    it("skips deleting external or non-owned currentAvatarUrl", async () => {
+      const mockEq = jest.fn().mockResolvedValue({ error: null });
+      mockUpdate.mockReturnValue({ eq: mockEq });
+
+      const { result } = renderHookWithQueryClient(() =>
+        useUpdateUserProfileMutation({ onClose: mockOnClose })
+      );
+
+      const file = new File([""], "avatar.png", { type: "image/png" });
+      await result.current.updateAvatar.mutateAsync({
+        userId: "user-1",
+        avatarFile: file,
+        currentAvatarUrl: "https://lh3.googleusercontent.com/a/external-avatar",
+      });
+
+      expect(uploadAvatarToR2).toHaveBeenCalled();
+      expect(deleteAvatarFromR2).not.toHaveBeenCalled();
     });
 
     it("updates avatar without currentAvatarUrl (skips delete)", async () => {
@@ -155,14 +180,14 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         avatarFile: file,
       });
 
-      expect(deleteFileFromR2).not.toHaveBeenCalled();
-      expect(uploadFileToR2).toHaveBeenCalled();
+      expect(deleteAvatarFromR2).not.toHaveBeenCalled();
+      expect(uploadAvatarToR2).toHaveBeenCalled();
     });
 
     it("continues when deleting old avatar fails", async () => {
       const mockEq = jest.fn().mockResolvedValue({ error: null });
       mockUpdate.mockReturnValue({ eq: mockEq });
-      (deleteFileFromR2 as jest.Mock).mockRejectedValue(
+      (deleteAvatarFromR2 as jest.Mock).mockRejectedValue(
         new Error("Delete failed")
       );
 
@@ -176,7 +201,7 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         result.current.updateAvatar.mutateAsync({
           userId: "user-1",
           avatarFile: file,
-          currentAvatarUrl: "old-avatar.png",
+          currentAvatarUrl: "https://img.example.com/avatar-user-1-old-avatar.png",
         })
       ).resolves.toBeDefined();
     });
@@ -196,8 +221,10 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
       expect(toast.error).toHaveBeenCalledWith("ユーザーIDと画像が必要です");
     });
 
-    it("throws error when upload fails (catch)", async () => {
-      (uploadFileToR2 as jest.Mock).mockRejectedValue(new Error("Upload error"));
+    it("propagates upload error message when upload fails (catch)", async () => {
+      (uploadAvatarToR2 as jest.Mock).mockRejectedValue(
+        new Error("ログインが必要です")
+      );
 
       const { result } = renderHookWithQueryClient(() =>
         useUpdateUserProfileMutation({ onClose: mockOnClose })
@@ -209,15 +236,41 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
           userId: "user-1",
           avatarFile: file,
         })
-      ).rejects.toThrow("ファイルのアップロードに失敗しました");
+      ).rejects.toThrow("ログインが必要です");
 
       expect(toast.error).toHaveBeenCalledTimes(1);
-      expect(toast.error).toHaveBeenCalledWith("ファイルのアップロードに失敗しました");
-      expect(deleteFileFromR2).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith("ログインが必要です");
+      expect(deleteAvatarFromR2).not.toHaveBeenCalled();
+    });
+
+    it("propagates failure reason when uploadAvatarToR2 returns success: false", async () => {
+      (uploadAvatarToR2 as jest.Mock).mockResolvedValue({
+        success: false,
+        error: "ファイルのサイズが50MBを超えています",
+      });
+
+      const { result } = renderHookWithQueryClient(() =>
+        useUpdateUserProfileMutation({ onClose: mockOnClose })
+      );
+
+      const file = new File([""], "avatar.png", { type: "image/png" });
+      await expect(
+        result.current.updateAvatar.mutateAsync({
+          userId: "user-1",
+          avatarFile: file,
+        })
+      ).rejects.toThrow("ファイルのサイズが50MBを超えています");
+
+      expect(toast.error).toHaveBeenCalledWith(
+        "ファイルのサイズが50MBを超えています"
+      );
+      expect(deleteAvatarFromR2).not.toHaveBeenCalled();
     });
 
     it("does not delete old avatar when upload fails with currentAvatarUrl", async () => {
-      (uploadFileToR2 as jest.Mock).mockRejectedValue(new Error("Upload error"));
+      (uploadAvatarToR2 as jest.Mock).mockRejectedValue(
+        new Error("Upload error")
+      );
 
       const { result } = renderHookWithQueryClient(() =>
         useUpdateUserProfileMutation({ onClose: mockOnClose })
@@ -228,16 +281,16 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         result.current.updateAvatar.mutateAsync({
           userId: "user-1",
           avatarFile: file,
-          currentAvatarUrl: "https://example.com/old-avatar.png",
+          currentAvatarUrl: "https://img.example.com/avatar-user-1-old-avatar.png",
         })
-      ).rejects.toThrow("ファイルのアップロードに失敗しました");
+      ).rejects.toThrow("Upload error");
 
-      expect(deleteFileFromR2).not.toHaveBeenCalled();
+      expect(deleteAvatarFromR2).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     it("throws error when upload returns null URL", async () => {
-      (uploadFileToR2 as jest.Mock).mockResolvedValue({
+      (uploadAvatarToR2 as jest.Mock).mockResolvedValue({
         success: true,
         url: null,
       });
@@ -256,7 +309,7 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
 
       expect(toast.error).toHaveBeenCalledTimes(1);
       expect(toast.error).toHaveBeenCalledWith("ファイルのアップロードに失敗しました");
-      expect(deleteFileFromR2).not.toHaveBeenCalled();
+      expect(deleteAvatarFromR2).not.toHaveBeenCalled();
     });
 
     it("throws error when supabase avatar update fails", async () => {
@@ -274,15 +327,17 @@ describe("hooks/data/useUpdateUserProfileMutation", () => {
         result.current.updateAvatar.mutateAsync({
           userId: "user-1",
           avatarFile: file,
-          currentAvatarUrl: "https://example.com/old-avatar.png",
+          currentAvatarUrl: "https://img.example.com/avatar-user-1-old-avatar.png",
         })
       ).rejects.toThrow();
 
       expect(toast.error).toHaveBeenCalledTimes(1);
       expect(toast.error).toHaveBeenCalledWith("DB avatar error");
       // DB更新失敗時は新しいアバターをロールバック削除し、古いアバターは削除しない
-      expect(deleteFileFromR2).toHaveBeenCalledTimes(1);
-      expect(deleteFileFromR2).toHaveBeenCalledWith("image", "new-avatar-url");
+      expect(deleteAvatarFromR2).toHaveBeenCalledTimes(1);
+      expect(deleteAvatarFromR2).toHaveBeenCalledWith(
+        "avatar-user-1-new-avatar.png"
+      );
     });
   });
 

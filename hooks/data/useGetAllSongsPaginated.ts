@@ -14,7 +14,7 @@ import getSongsPaginated from "@/actions/getSongsPaginated";
  * @param pageSize - 1ページあたりの曲数
  */
 const useGetAllSongsPaginated = (page: number = 0, pageSize: number = 24) => {
-  const { data, isLoading, isFetching } = useQuery<PaginatedSongsResult>(
+  const { data, isLoading, isFetching, error } = useQuery<PaginatedSongsResult>(
     {
       queryKey: [CACHED_QUERIES.media, "allSongs", "paginated", page, pageSize],
       queryFn: () => getSongsPaginated(page, pageSize),
@@ -31,6 +31,7 @@ const useGetAllSongsPaginated = (page: number = 0, pageSize: number = 24) => {
     currentPage: data?.currentPage || 0,
     isLoading,
     isFetching,
+    error,
   };
 };
 

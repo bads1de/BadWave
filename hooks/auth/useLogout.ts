@@ -32,7 +32,10 @@ const useLogout = ({
     setIsLoading(true);
 
     try {
-      await supabaseClient.auth.signOut();
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) {
+        throw error;
+      }
       toast.success(successMessage);
 
       if (redirectTo) {

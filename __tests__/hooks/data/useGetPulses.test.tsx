@@ -1,7 +1,8 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import useGetPulses from "@/hooks/data/useGetPulses";
 import getPulses from "@/actions/getPulses";
+import { CACHED_QUERIES } from "@/constants";
 import React from "react";
 import { Pulse } from "@/types";
 
@@ -75,5 +76,39 @@ describe("useGetPulses", () => {
 
     await waitFor(() => expect(result.current.error).toBeTruthy());
     expect(result.current.error?.message).toBe("Database error");
+  });
+
+  it("should refetch when invalidated even if initialData was provided", async () => {
+    const initialData: Pulse[] = [
+      {
+        id: "pulse-1",
+        title: "Initial Pulse",
+        music_path: "/music/initial.mp3",
+        genre: "city pop",
+      },
+    ];
+    const updatedData: Pulse[] = [
+      ...initialData,
+      {
+        id: "pulse-2",
+        title: "New Pulse",
+        music_path: "/music/new.mp3",
+        genre: "vapor wave",
+      },
+    ];
+
+    (getPulses as jest.Mock).mockResolvedValue(updatedData);
+
+    const { result } = renderHook(() => useGetPulses(initialData), { wrapper });
+    expect(getPulses).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: [CACHED_QUERIES.pulse],
+      });
+    });
+
+    await waitFor(() => expect(result.current.pulses).toEqual(updatedData));
+    expect(getPulses).toHaveBeenCalledTimes(1);
   });
 });

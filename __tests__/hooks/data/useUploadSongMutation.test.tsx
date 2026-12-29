@@ -255,4 +255,43 @@ describe("useUploadSongMutation", () => {
     // モーダルが閉じられていないことを確認
     expect(mockUploadModalHook.onClose).not.toHaveBeenCalled();
   });
+
+  it("アップロード成功時にCACHED_QUERIES.mediaを無効化すること", async () => {
+    mockSupabaseClient.from.mockReturnValue({
+      insert: jest.fn().mockReturnValue({
+        error: null,
+      }),
+    });
+    const { QueryClient } = await import("@tanstack/react-query");
+    const invalidateSpy = jest.spyOn(
+      QueryClient.prototype,
+      "invalidateQueries"
+    );
+    const { result } = renderHook(
+      () => useUploadSongMutation(mockUploadModalHook),
+      {
+        wrapper: createWrapper(),
+      }
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        title: "Test Song",
+        author: "Test Artist",
+        lyrics: "Test Lyrics",
+        genre: ["Rock"],
+        songFile: new File(["song content"], "song.mp3", {
+          type: "audio/mpeg",
+        }),
+        imageFile: new File(["image content"], "image.jpg", {
+          type: "image/jpeg",
+        }),
+      });
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["media"],
+    });
+    invalidateSpy.mockRestore();
+  });
 });

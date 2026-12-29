@@ -2,7 +2,7 @@ import useSpotlightUploadMutation from "@/hooks/data/useSpotlightUploadMutation"
 import { createClient } from "@/libs/supabase/client";
 import { renderHookWithQueryClient } from "../../test-utils";
 import { checkIsAdmin } from "@/actions/checkAdmin";
-import { uploadFileToR2 } from "@/actions/r2";
+import { uploadFileToR2, deleteFileFromR2 } from "@/actions/r2";
 import toast from "react-hot-toast";
 
 // Mock dependencies
@@ -39,6 +39,7 @@ describe("hooks/data/useSpotlightUploadMutation", () => {
     (createClient as jest.Mock).mockReturnValue(mockSupabase);
     (checkIsAdmin as jest.Mock).mockResolvedValue({ isAdmin: true });
     (uploadFileToR2 as jest.Mock).mockResolvedValue({ success: true, url: "video-url" });
+    (deleteFileFromR2 as jest.Mock).mockResolvedValue({ success: true });
     mockUseUser.mockReturnValue({ user: { id: "user-1" } });
   });
 
@@ -170,5 +171,6 @@ describe("hooks/data/useSpotlightUploadMutation", () => {
       })
     ).rejects.toThrow("Database error");
     expect(toast.error).toHaveBeenCalledWith("Database error");
+    expect(deleteFileFromR2).toHaveBeenCalledWith("spotlight", "video-url");
   });
 });

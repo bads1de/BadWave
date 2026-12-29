@@ -1,6 +1,13 @@
-import { uploadFileToR2, deleteFileFromR2 } from "@/actions/r2";
+import {
+  uploadFileToR2,
+  deleteFileFromR2,
+  uploadAvatarToR2,
+  deleteAvatarFromR2,
+} from "@/actions/r2";
 import s3Client from "@/libs/storage/s3";
 import { requireAdmin } from "@/libs/auth/admin";
+import { getServerUser } from "@/libs/supabase/getServerUser";
+import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 
 // Mock dependencies
 jest.mock("@/libs/storage/s3", () => ({
@@ -9,6 +16,10 @@ jest.mock("@/libs/storage/s3", () => ({
 
 jest.mock("@/libs/auth/admin", () => ({
   requireAdmin: jest.fn(),
+}));
+
+jest.mock("@/libs/supabase/getServerUser", () => ({
+  getServerUser: jest.fn(),
 }));
 
 jest.mock("@aws-sdk/client-s3", () => ({
@@ -152,6 +163,131 @@ describe("actions/r2", () => {
       (requireAdmin as jest.Mock).mockResolvedValue(true);
 
       const result = await deleteFileFromR2("song", "../secret.mp3");
+
+      expect(result.success).toBe(false);
+      expect(s3Client.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("uploadAvatarToR2", () => {
+    beforeEach(() => {
+      process.env.R2_IMAGE_URL = "https://img.example.com";
+    });
+
+    it("fails if user is not authenticated", async () => {
+      (getServerUser as jest.Mock).mockResolvedValue({
+        data: { user: null },
+        error: null,
+      });
+
+      const file = {
+        name: "avatar.png",
+        type: "image/png",
+        size: 1024,
+        arrayBuffer: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
+      } as unknown as File;
+      const formData = new FormData();
+      formData.get = jest.fn((key: string) => (key === "file" ? file : null));
+
+      const result = await uploadAvatarToR2(formData);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("ログインが必要です");
+      expect(s3Client.send).not.toHaveBeenCalled();
+      expect(requireAdmin).not.toHaveBeenCalled();
+    });
+
+    it("uploads avatar into image bucket with server-derived avatar-{userId} prefix", async () => {
+      (getServerUser as jest.Mock).mockResolvedValue({
+        data: { user: { id: "user-123" } },
+        error: null,
+      });
+      (s3Client.send as jest.Mock).mockResolvedValue({});
+
+      const file = {
+        name: "my avatar.png",
+        type: "image/png",
+        size: 1024,
+        arrayBuffer: jest.fn().mockResolvedValue(new ArrayBuffer(8)),
+      } as unknown as File;
+      const formData = new FormData();
+      formData.get = jest.fn((key: string) => {
+        if (key === "file") return file;
+        if (key === "bucketName") return "song";
+        if (key === "fileNamePrefix") return "avatar-other-user";
+        return null;
+      });
+
+      const result = await uploadAvatarToR2(formData);
+
+      expect(requireAdmin).not.toHaveBeenCalled();
+      expect(result.success).toBe(true);
+      expect(result.url).toMatch(
+        /^https:\/\/img\.example\.com\/avatar-user-123-.*-\d+\.png$/
+      );
+      expect(PutObjectCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          Bucket: "image",
+          Key: expect.stringMatching(/^avatar-user-123-.*-\d+\.png$/),
+        })
+      );
+    });
+  });
+
+  describe("deleteAvatarFromR2", () => {
+    it("fails if user is not authenticated", async () => {
+      (getServerUser as jest.Mock).mockResolvedValue({
+        data: { user: null },
+        error: null,
+      });
+
+      const result = await deleteAvatarFromR2("avatar-user-123-pic-1.png");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("ログインが必要です");
+      expect(s3Client.send).not.toHaveBeenCalled();
+    });
+
+    it("deletes own avatar successfully without requiring admin", async () => {
+      (getServerUser as jest.Mock).mockResolvedValue({
+        data: { user: { id: "user-123" } },
+        error: null,
+      });
+      (s3Client.send as jest.Mock).mockResolvedValue({});
+
+      const result = await deleteAvatarFromR2("avatar-user-123-pic-1.png");
+
+      expect(requireAdmin).not.toHaveBeenCalled();
+      expect(result.success).toBe(true);
+      expect(DeleteObjectCommand).toHaveBeenCalledWith({
+        Bucket: "image",
+        Key: "avatar-user-123-pic-1.png",
+      });
+    });
+
+    it("rejects deleting another user's avatar or non-avatar key", async () => {
+      (getServerUser as jest.Mock).mockResolvedValue({
+        data: { user: { id: "user-123" } },
+        error: null,
+      });
+
+      const otherUserResult = await deleteAvatarFromR2(
+        "avatar-other-user-pic-1.png"
+      );
+      const songImageResult = await deleteAvatarFromR2("image-cover-1.png");
+
+      expect(otherUserResult.success).toBe(false);
+      expect(songImageResult.success).toBe(false);
+      expect(s3Client.send).not.toHaveBeenCalled();
+    });
+
+    it("rejects path traversal keys", async () => {
+      (getServerUser as jest.Mock).mockResolvedValue({
+        data: { user: { id: "user-123" } },
+        error: null,
+      });
+
+      const result = await deleteAvatarFromR2("avatar-user-123-../secret.png");
 
       expect(result.success).toBe(false);
       expect(s3Client.send).not.toHaveBeenCalled();

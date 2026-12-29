@@ -36,4 +36,15 @@ describe("hooks/data/useGetAllSongsPaginated", () => {
 
     expect(result.current.isLoading).toBe(true);
   });
+
+  it("exposes query error when fetching fails", async () => {
+    const fetchError = new Error("Failed to fetch paginated songs");
+    (getSongsPaginated as jest.Mock).mockRejectedValue(fetchError);
+
+    const { result } = renderHookWithQueryClient(() =>
+      useGetAllSongsPaginated(0, 10)
+    );
+
+    await waitFor(() => expect(result.current.error).toBe(fetchError));
+  });
 });

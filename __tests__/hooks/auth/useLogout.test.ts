@@ -74,6 +74,21 @@ describe("hooks/auth/useLogout", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it("signOutが{ error }を返した場合もエラーを表示し遷移しないこと", async () => {
+    mockSignOut.mockResolvedValue({ error: { message: "Session revoke failed" } });
+    const { result } = renderHook(() => useLogout());
+
+    await act(async () => {
+      await result.current.logout();
+    });
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(ERROR_MESSAGES.LOGOUT_FAILED);
+    });
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it("処理中はisLoadingがtrueになること", async () => {
     let resolveSignOut: (value: unknown) => void = () => {};
     mockSignOut.mockImplementation(

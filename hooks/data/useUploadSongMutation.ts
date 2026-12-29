@@ -106,6 +106,7 @@ const useUploadSongMutation = (uploadModal: ModalHook) => {
     },
     onSuccess: () => {
       // キャッシュを無効化
+      queryClient.invalidateQueries({ queryKey: [CACHED_QUERIES.media] });
       queryClient.invalidateQueries({ queryKey: [CACHED_QUERIES.songById] });
       queryClient.invalidateQueries({ queryKey: [CACHED_QUERIES.trendSongs] });
 

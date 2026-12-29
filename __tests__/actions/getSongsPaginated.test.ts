@@ -98,4 +98,18 @@ describe("actions/getSongsPaginated", () => {
     );
     consoleSpy.mockRestore();
   });
+
+  it.each([
+    [-1, 24],
+    [1.5, 24],
+    [0, 0],
+    [0, -10],
+    [0, 10.5],
+    [0, 101],
+    [Number.NaN, 24],
+    [0, Number.POSITIVE_INFINITY],
+  ])("should reject invalid pagination args (page=%p, pageSize=%p)", async (page, pageSize) => {
+    await expect(getSongsPaginated(page, pageSize)).rejects.toThrow();
+    expect(createClient).not.toHaveBeenCalled();
+  });
 });

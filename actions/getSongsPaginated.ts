@@ -11,10 +11,20 @@ import { TABLES } from "@/constants";
  * @param pageSize - 1ページあたりの曲数
  * @returns ページネーションされた曲データ
  */
+const MAX_PAGE_SIZE = 100;
+
 const getSongsPaginated = async (
   page: number = 0,
   pageSize: number = 24
 ): Promise<PaginatedSongsResult> => {
+  if (!Number.isInteger(page) || page < 0) {
+    throw new Error("ページ番号は0以上の整数を指定してください");
+  }
+
+  if (!Number.isInteger(pageSize) || pageSize <= 0 || pageSize > MAX_PAGE_SIZE) {
+    throw new Error(`1ページあたりの件数は1〜${MAX_PAGE_SIZE}の整数を指定してください`);
+  }
+
   const supabase = await createClient();
   const offset = page * pageSize;
 

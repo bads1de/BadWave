@@ -340,4 +340,36 @@ describe("useEditSongMutation", () => {
     // エラーメッセージが表示されたことを確認
     expect(toast.error).toHaveBeenCalledWith("Database error");
   });
+
+  it("編集成功時にCACHED_QUERIES.mediaを無効化すること", async () => {
+    mockSupabaseClient.from.mockReturnValue({
+      update: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          error: null,
+        }),
+      }),
+    });
+    const invalidateSpy = jest.spyOn(queryClient, "invalidateQueries");
+
+    const { result } = renderHook(
+      () => useEditSongMutation(mockEditModalHook),
+      { wrapper }
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        id: mockSong.id,
+        title: "Updated Title",
+        author: "Updated Author",
+        lyrics: "Updated Lyrics",
+        genre: ["Pop"],
+        currentSong: mockSong,
+      });
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["media"],
+    });
+    invalidateSpy.mockRestore();
+  });
 });

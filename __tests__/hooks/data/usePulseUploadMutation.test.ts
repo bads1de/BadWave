@@ -2,7 +2,7 @@ import usePulseUploadMutation from "@/hooks/data/usePulseUploadMutation";
 import { createClient } from "@/libs/supabase/client";
 import { renderHookWithQueryClient } from "../../test-utils";
 import { checkIsAdmin } from "@/actions/checkAdmin";
-import { uploadFileToR2 } from "@/actions/r2";
+import { uploadFileToR2, deleteFileFromR2 } from "@/actions/r2";
 import toast from "react-hot-toast";
 
 // Mock dependencies
@@ -39,6 +39,7 @@ describe("hooks/data/usePulseUploadMutation", () => {
     (createClient as jest.Mock).mockReturnValue(mockSupabase);
     (checkIsAdmin as jest.Mock).mockResolvedValue({ isAdmin: true });
     (uploadFileToR2 as jest.Mock).mockResolvedValue({ success: true, url: "pulse-url" });
+    (deleteFileFromR2 as jest.Mock).mockResolvedValue({ success: true });
     mockUseUser.mockReturnValue({ user: { id: "user-1" } });
   });
 
@@ -143,5 +144,6 @@ describe("hooks/data/usePulseUploadMutation", () => {
       result.current.mutateAsync({ title: "Title", genre: "Genre", musicFile: file })
     ).rejects.toThrow("Database error");
     expect(toast.error).toHaveBeenCalledWith("Database error");
+    expect(deleteFileFromR2).toHaveBeenCalledWith("pulse", "pulse-url");
   });
 });

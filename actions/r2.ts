@@ -4,6 +4,7 @@ import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { sanitizeTitle } from "@/libs/utils/utils";
 import s3Client from "@/libs/storage/s3";
 import { requireAdmin } from "@/libs/auth/admin";
+import { getServerUser } from "@/libs/supabase/getServerUser";
 import { getErrorMessage } from "@/libs/utils/error";
 
 // ============================================================================
@@ -40,6 +41,8 @@ function isUploadableFile(value: unknown): value is File {
   );
 }
 
+const MAX_UPLOAD_SIZE = 50 * 1024 * 1024; // 50MB
+
 function isSafeObjectKey(filePath: string): boolean {
   return (
     filePath.length > 0 &&
@@ -47,6 +50,67 @@ function isSafeObjectKey(filePath: string): boolean {
     !filePath.includes("/") &&
     !filePath.includes("\\")
   );
+}
+
+function isOwnAvatarKey(filePath: string, userId: string): boolean {
+  return filePath.startsWith(`avatar-${userId}-`);
+}
+
+async function getAuthenticatedUserId(): Promise<string> {
+  const {
+    data: { user },
+    error,
+  } = await getServerUser();
+
+  if (error || !user) {
+    throw new Error("ログインが必要です");
+  }
+
+  return user.id;
+}
+
+async function putObjectToR2(
+  file: File,
+  bucketName: BucketName,
+  fileNamePrefix: string,
+  baseUrl: string
+): Promise<UploadResult> {
+  if (file.size > MAX_UPLOAD_SIZE) {
+    return {
+      success: false,
+      error: "ファイルのサイズが50MBを超えています",
+    };
+  }
+
+  // ファイル名から拡張子を抽出
+  const originalName = file.name;
+  const lastDotIndex = originalName.lastIndexOf(".");
+  const extension = lastDotIndex !== -1 ? originalName.slice(lastDotIndex) : "";
+  const baseName =
+    lastDotIndex !== -1 ? originalName.slice(0, lastDotIndex) : originalName;
+
+  const fileName = `${fileNamePrefix || "file"}-${sanitizeTitle(
+    baseName
+  )}-${Date.now()}${extension}`;
+
+  // FileをBuffer/Uint8Arrayに変換
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  const command = new PutObjectCommand({
+    Bucket: bucketName,
+    Key: fileName,
+    Body: buffer,
+    ContentType: file.type,
+    ACL: "public-read",
+  });
+
+  await s3Client.send(command);
+
+  return {
+    success: true,
+    url: `${baseUrl}/${fileName}`,
+  };
 }
 
 /**
@@ -103,46 +167,12 @@ export async function uploadFileToR2(
       };
     }
 
-    const file = rawFile;
-    const maxSize = 50 * 1024 * 1024; // 50MB
-
-    if (file.size > maxSize) {
-      return {
-        success: false,
-        error: "ファイルのサイズが50MBを超えています",
-      };
-    }
-
-    // ファイル名から拡張子を抽出
-    const originalName = file.name;
-    const lastDotIndex = originalName.lastIndexOf(".");
-    const extension =
-      lastDotIndex !== -1 ? originalName.slice(lastDotIndex) : "";
-    const baseName =
-      lastDotIndex !== -1 ? originalName.slice(0, lastDotIndex) : originalName;
-
-    const fileName = `${fileNamePrefix || "file"}-${sanitizeTitle(
-      baseName
-    )}-${Date.now()}${extension}`;
-
-    // FileをBuffer/Uint8Arrayに変換
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    const command = new PutObjectCommand({
-      Bucket: bucketName,
-      Key: fileName,
-      Body: buffer,
-      ContentType: file.type,
-      ACL: "public-read",
-    });
-
-    await s3Client.send(command);
-
-    return {
-      success: true,
-      url: `${baseUrl}/${fileName}`,
-    };
+    return await putObjectToR2(
+      rawFile,
+      bucketName,
+      fileNamePrefix || "file",
+      baseUrl
+    );
   } catch (error: unknown) {
     console.error("R2 upload error:", error);
     return {
@@ -205,6 +235,88 @@ export async function deleteFileFromR2(
     };
   } catch (error: unknown) {
     console.error("R2 delete error:", error);
+    return {
+      success: false,
+      error: getErrorMessage(error, "ファイルの削除に失敗しました"),
+    };
+  }
+}
+
+// ============================================================================
+// Avatar (Authenticated User Self-Service)
+// ============================================================================
+
+/**
+ * ログインユーザー本人のアバター画像をR2にアップロードする。
+ * バケットとファイル名プレフィックスはサーバー側で固定する。
+ */
+export async function uploadAvatarToR2(
+  formData: FormData
+): Promise<UploadResult> {
+  try {
+    const userId = await getAuthenticatedUserId();
+    const rawFile = formData.get("file");
+
+    if (!isUploadableFile(rawFile)) {
+      return {
+        success: false,
+        error: "ファイルは必須です",
+      };
+    }
+
+    const baseUrl = getBucketBaseUrl("image");
+    if (baseUrl === null) {
+      return {
+        success: false,
+        error: "不正なバケット名です",
+      };
+    }
+
+    return await putObjectToR2(rawFile, "image", `avatar-${userId}`, baseUrl);
+  } catch (error: unknown) {
+    console.error("R2 avatar upload error:", error);
+    return {
+      success: false,
+      error: getErrorMessage(error, "ファイルのアップロードに失敗しました"),
+    };
+  }
+}
+
+/**
+ * ログインユーザー本人のアバター画像のみR2から削除する。
+ */
+export async function deleteAvatarFromR2(
+  filePath: string
+): Promise<DeleteResult> {
+  try {
+    const userId = await getAuthenticatedUserId();
+
+    if (!filePath) {
+      return {
+        success: false,
+        error: "ファイルパスは必須です",
+      };
+    }
+
+    if (!isSafeObjectKey(filePath) || !isOwnAvatarKey(filePath, userId)) {
+      return {
+        success: false,
+        error: "不正なファイルパスです",
+      };
+    }
+
+    const command = new DeleteObjectCommand({
+      Bucket: "image",
+      Key: filePath,
+    });
+
+    await s3Client.send(command);
+
+    return {
+      success: true,
+    };
+  } catch (error: unknown) {
+    console.error("R2 avatar delete error:", error);
     return {
       success: false,
       error: getErrorMessage(error, "ファイルの削除に失敗しました"),

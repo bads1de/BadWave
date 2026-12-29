@@ -36,10 +36,14 @@ const useLikeMutation = (songId: string, userId?: string) => {
         if (error) throw error;
 
         // いいねカウントを減らす（RPC）
-        await supabaseClient.rpc("increment_like_count", {
-          song_id: songId,
-          increment_value: -1,
-        });
+        const { error: rpcError } = await supabaseClient.rpc(
+          "increment_like_count",
+          {
+            song_id: songId,
+            increment_value: -1,
+          }
+        );
+        if (rpcError) throw rpcError;
         return false;
       } else {
         // いいねを追加
@@ -53,10 +57,14 @@ const useLikeMutation = (songId: string, userId?: string) => {
         if (error) throw error;
 
         // いいねカウントを増やす（RPC）
-        await supabaseClient.rpc("increment_like_count", {
-          song_id: songId,
-          increment_value: 1,
-        });
+        const { error: rpcError } = await supabaseClient.rpc(
+          "increment_like_count",
+          {
+            song_id: songId,
+            increment_value: 1,
+          }
+        );
+        if (rpcError) throw rpcError;
         return true;
       }
     },

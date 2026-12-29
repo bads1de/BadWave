@@ -84,4 +84,46 @@ describe("hooks/data/useDeleteSongMutation", () => {
     expect(mockSupabase.from).toHaveBeenCalledWith("songs");
     expect(deleteFileFromR2).toHaveBeenCalledTimes(2); // Song and Image
   });
+
+  it("should invalidate CACHED_QUERIES.media on delete success", async () => {
+    const { QueryClient } = await import("@tanstack/react-query");
+    const invalidateSpy = jest.spyOn(
+      QueryClient.prototype,
+      "invalidateQueries"
+    );
+    (checkIsAdmin as jest.Mock).mockResolvedValue({ isAdmin: true });
+    mockSelect.mockResolvedValue({
+      data: [{ song_path: "path/song.mp3", image_path: "path/img.jpg" }],
+      error: null,
+    });
+    (deleteFileFromR2 as jest.Mock).mockResolvedValue({ success: true });
+
+    const { result } = renderHookWithQueryClient(() => useDeleteSongMutation());
+
+    await result.current.mutateAsync({ songId: "1" });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["media"],
+    });
+    invalidateSpy.mockRestore();
+  });
+
+  it("should also delete video file from R2 when video_path exists", async () => {
+    (checkIsAdmin as jest.Mock).mockResolvedValue({ isAdmin: true });
+    const deletedSong = {
+      song_path: "https://r2.example.com/song.mp3",
+      image_path: "https://r2.example.com/img.jpg",
+      video_path: "https://r2.example.com/video.mp4",
+    };
+    mockSelect.mockResolvedValue({ data: [deletedSong], error: null });
+    (deleteFileFromR2 as jest.Mock).mockResolvedValue({ success: true });
+
+    const { result } = renderHookWithQueryClient(() => useDeleteSongMutation());
+
+    await result.current.mutateAsync({ songId: "1" });
+
+    expect(deleteFileFromR2).toHaveBeenCalledWith("song", "song.mp3");
+    expect(deleteFileFromR2).toHaveBeenCalledWith("image", "img.jpg");
+    expect(deleteFileFromR2).toHaveBeenCalledWith("video", "video.mp4");
+  });
 });

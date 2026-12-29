@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useUser } from "@/hooks/auth/useUser";
 import { createClient } from "@/libs/supabase/client";
+import { deleteFileFromR2 } from "@/actions/r2";
 import { uploadFile } from "@/libs/storage/upload";
 import { requireAdminPermission } from "@/libs/auth/requireAdmin";
 import { CACHED_QUERIES, TABLES } from "@/constants";
@@ -69,6 +70,10 @@ const usePulseUploadMutation = (pulseUploadModal: ModalHook) => {
       });
 
       if (error) {
+        const musicKey = musicUrl.split("/").pop();
+        if (musicKey) {
+          await Promise.allSettled([deleteFileFromR2("pulse", musicKey)]);
+        }
         toast.error(getErrorMessage(error));
         throw new Error(getErrorMessage(error));
       }

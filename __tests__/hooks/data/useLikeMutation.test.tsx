@@ -227,5 +227,77 @@ describe("useLikeMutation", () => {
         expect(status).toBe(false);
       });
     });
+
+    it("RPCエラー時にエラーをスローして楽観的更新をロールバックする（いいね追加）", async () => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      queryClient.setQueryData(
+        [CACHED_QUERIES.likeStatus, "song-1", "user-1"],
+        false,
+      );
+      mockSupabase.from.mockReturnValue({
+        insert: jest.fn().mockResolvedValue({ error: null }),
+      });
+      mockRpc.mockResolvedValue({ error: { message: "RPC add error" } });
+
+      const { result } = renderHook(() => useLikeMutation("song-1", "user-1"), {
+        wrapper: createWrapper(),
+      });
+
+      await act(async () => {
+        await expect(result.current.mutateAsync(false)).rejects.toMatchObject({
+          message: "RPC add error",
+        });
+      });
+
+      expect(
+        queryClient.getQueryData([
+          CACHED_QUERIES.likeStatus,
+          "song-1",
+          "user-1",
+        ])
+      ).toBe(false);
+      expect(toast.error).toHaveBeenCalledWith("RPC add error");
+      consoleSpy.mockRestore();
+    });
+
+    it("RPCエラー時にエラーをスローして楽観的更新をロールバックする（いいね解除）", async () => {
+      const consoleSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      queryClient.setQueryData(
+        [CACHED_QUERIES.likeStatus, "song-1", "user-1"],
+        true,
+      );
+      mockSupabase.from.mockReturnValue({
+        delete: jest.fn(() => ({
+          eq: jest.fn(() => ({
+            eq: jest.fn().mockResolvedValue({ error: null }),
+          })),
+        })),
+      });
+      mockRpc.mockResolvedValue({ error: { message: "RPC remove error" } });
+
+      const { result } = renderHook(() => useLikeMutation("song-1", "user-1"), {
+        wrapper: createWrapper(),
+      });
+
+      await act(async () => {
+        await expect(result.current.mutateAsync(true)).rejects.toMatchObject({
+          message: "RPC remove error",
+        });
+      });
+
+      expect(
+        queryClient.getQueryData([
+          CACHED_QUERIES.likeStatus,
+          "song-1",
+          "user-1",
+        ])
+      ).toBe(true);
+      expect(toast.error).toHaveBeenCalledWith("RPC remove error");
+      consoleSpy.mockRestore();
+    });
   });
 });
