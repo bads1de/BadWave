@@ -1,6 +1,7 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor, act } from "@testing-library/react";
 import useGetTrendSongs from "@/hooks/data/useGetTrendSongs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { CACHED_QUERIES } from "@/constants";
 import * as React from "react";
 
 // getTrendSongsのアクションをモック
@@ -66,6 +67,29 @@ describe("useGetTrendSongs", () => {
     await waitFor(() => {
       expect(result.current.error).toBeTruthy();
       expect(result.current.trends).toEqual([]);
+    });
+  });
+
+  it("initialData がある場合、初回マウント時は再取得せず invalidateQueries 時は再取得する", async () => {
+    const refreshedSongs = [{ id: "3", title: "更新曲", count: 200 }];
+    (getTrendSongs as jest.Mock).mockResolvedValue(refreshedSongs);
+
+    const { result } = renderHook(() => useGetTrendSongs("all", mockSongs as any), {
+      wrapper,
+    });
+
+    expect(result.current.trends).toEqual(mockSongs);
+    expect(getTrendSongs).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: [CACHED_QUERIES.trendSongs],
+      });
+    });
+
+    await waitFor(() => {
+      expect(getTrendSongs).toHaveBeenCalledWith("all");
+      expect(result.current.trends).toEqual(refreshedSongs);
     });
   });
 });

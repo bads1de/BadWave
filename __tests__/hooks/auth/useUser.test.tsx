@@ -2,6 +2,14 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { MyUserContextProvider, useUser } from "@/hooks/auth/useUser";
 import { createClient } from "@/libs/supabase/client";
 import { useQuery } from "@tanstack/react-query";
+import { CACHED_QUERIES } from "@/constants";
+
+const mockCancelQueries = jest.fn();
+const mockRemoveQueries = jest.fn();
+const mockQueryClient = {
+  cancelQueries: mockCancelQueries,
+  removeQueries: mockRemoveQueries,
+};
 
 // Mock dependencies
 jest.mock("@/libs/supabase/client", () => ({
@@ -10,6 +18,7 @@ jest.mock("@/libs/supabase/client", () => ({
 
 jest.mock("@tanstack/react-query", () => ({
   useQuery: jest.fn(),
+  useQueryClient: () => mockQueryClient,
 }));
 
 // Helper wrapper
@@ -161,5 +170,65 @@ describe("hooks/auth/useUser", () => {
 
     expect(result.current).toBe(firstValue);
     expect(createClient).toHaveBeenCalledTimes(1);
+  });
+
+  it("SIGNED_OUT およびアカウント切替時にユーザー固有キャッシュをキャンセル・削除する", async () => {
+    mockGetSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "token-1",
+          user: { id: "user-1", email: "user1@example.com" },
+        },
+      },
+    });
+
+    const { result } = renderHook(() => useUser(), { wrapper });
+    await waitFor(() => expect(result.current.user?.id).toBe("user-1"));
+
+    const authCallback = mockOnAuthStateChange.mock.calls[0][0];
+
+    act(() => {
+      authCallback("TOKEN_REFRESHED", {
+        access_token: "token-1-new",
+        user: { id: "user-1", email: "user1@example.com" },
+      });
+    });
+    expect(mockRemoveQueries).not.toHaveBeenCalled();
+
+    act(() => {
+      authCallback("SIGNED_OUT", null);
+    });
+    expect(mockCancelQueries).toHaveBeenCalledWith({
+      queryKey: [CACHED_QUERIES.userDetails],
+    });
+    expect(mockRemoveQueries).toHaveBeenCalledWith({
+      queryKey: [CACHED_QUERIES.likedSongs],
+    });
+    expect(mockRemoveQueries).toHaveBeenCalledWith({
+      queryKey: [CACHED_QUERIES.playlists],
+    });
+
+    mockCancelQueries.mockClear();
+    mockRemoveQueries.mockClear();
+
+    // サインアウトを経由しないアカウント切替
+    act(() => {
+      authCallback("SIGNED_IN", {
+        access_token: "token-2",
+        user: { id: "user-2", email: "user2@example.com" },
+      });
+    });
+    act(() => {
+      authCallback("SIGNED_IN", {
+        access_token: "token-3",
+        user: { id: "user-3", email: "user3@example.com" },
+      });
+    });
+    expect(mockCancelQueries).toHaveBeenCalledWith({
+      queryKey: [CACHED_QUERIES.userDetails],
+    });
+    expect(mockRemoveQueries).toHaveBeenCalledWith({
+      queryKey: [CACHED_QUERIES.likeStatus],
+    });
   });
 });

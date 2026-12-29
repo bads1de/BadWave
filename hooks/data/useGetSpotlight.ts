@@ -24,8 +24,6 @@ const useGetSpotlight = (initialData: Spotlight[] = []) => {
     initialData: initialData.length > 0 ? initialData : undefined,
     staleTime: CACHE_CONFIG.staleTime,
     gcTime: CACHE_CONFIG.gcTime,
-    // 初期データがある場合は再取得しない（必要に応じて調整可能）
-    enabled: initialData.length === 0,
   });
 
   return {

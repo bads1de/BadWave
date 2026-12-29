@@ -1,7 +1,8 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import useGetSpotlight from "@/hooks/data/useGetSpotlight";
 import getSpotlight from "@/actions/getSpotlight";
+import { CACHED_QUERIES } from "@/constants";
 import React from "react";
 import { Spotlight } from "@/types";
 
@@ -77,5 +78,43 @@ describe("useGetSpotlight", () => {
 
     await waitFor(() => expect(result.current.error).toBeTruthy());
     expect(result.current.error?.message).toBe("Database error");
+  });
+
+  it("initialData がある場合でも invalidateQueries が呼ばれたら再取得する", async () => {
+    const initialData: Spotlight[] = [
+      {
+        id: "spotlight-1",
+        title: "Initial Spotlight",
+        video_path: "/video/init.mp4",
+        author: "Init Author",
+      },
+    ];
+    const refreshedData: Spotlight[] = [
+      {
+        id: "spotlight-2",
+        title: "Updated Spotlight",
+        video_path: "/video/new.mp4",
+        author: "New Author",
+      },
+    ];
+    (getSpotlight as jest.Mock).mockResolvedValue(refreshedData);
+
+    const { result } = renderHook(() => useGetSpotlight(initialData), {
+      wrapper,
+    });
+
+    expect(result.current.spotlights).toEqual(initialData);
+    expect(getSpotlight).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await queryClient.invalidateQueries({
+        queryKey: [CACHED_QUERIES.spotlight],
+      });
+    });
+
+    await waitFor(() => {
+      expect(getSpotlight).toHaveBeenCalledTimes(1);
+      expect(result.current.spotlights).toEqual(refreshedData);
+    });
   });
 });

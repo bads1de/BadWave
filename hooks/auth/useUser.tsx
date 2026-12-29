@@ -7,12 +7,29 @@
  */
 
 import { UserDetails } from "@/types";
-import { useEffect, useMemo, useState, createContext, useContext } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  createContext,
+  useContext,
+} from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { createClient } from "@/libs/supabase/client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CACHE_CONFIG, CACHED_QUERIES, TABLES } from "@/constants";
 import { getErrorMessage } from "@/libs/utils/error";
+
+const USER_QUERY_KEYS = [
+  CACHED_QUERIES.userDetails,
+  CACHED_QUERIES.likedSongs,
+  CACHED_QUERIES.likeStatus,
+  CACHED_QUERIES.playlists,
+  CACHED_QUERIES.playlistSongStatus,
+  CACHED_QUERIES.getTopSongs,
+  CACHED_QUERIES.userStats,
+] as const;
 
 /**
  * ユーザーコンテキストの型定義
@@ -53,6 +70,8 @@ export interface Props {
 export const MyUserContextProvider = (props: Props) => {
   // useStateの遅延初期化でクライアントを固定し、毎レンダリングで新インスタンスが生成されないようにする
   const [supabase] = useState(() => createClient());
+  const queryClient = useQueryClient();
+  const lastUserIdRef = useRef<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [isSessionLoaded, setIsSessionLoaded] = useState(false);
@@ -65,6 +84,7 @@ export const MyUserContextProvider = (props: Props) => {
     const getSession = async () => {
       try {
         const { data } = await supabase.auth.getSession();
+        lastUserIdRef.current = data.session?.user?.id ?? null;
         setSession(data.session);
         setUser(data.session?.user ?? null);
       } finally {
@@ -76,7 +96,21 @@ export const MyUserContextProvider = (props: Props) => {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user?.id ?? null;
+      const isAccountSwitch =
+        lastUserIdRef.current !== null &&
+        nextUserId !== null &&
+        lastUserIdRef.current !== nextUserId;
+
+      if (event === "SIGNED_OUT" || isAccountSwitch) {
+        for (const key of USER_QUERY_KEYS) {
+          void queryClient.cancelQueries({ queryKey: [key] });
+          queryClient.removeQueries({ queryKey: [key] });
+        }
+      }
+
+      lastUserIdRef.current = nextUserId;
       setSession(session);
       setUser(session?.user ?? null);
       setIsSessionLoaded(true);
@@ -85,7 +119,7 @@ export const MyUserContextProvider = (props: Props) => {
     return () => {
       subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [supabase, queryClient]);
 
   /**
    * ユーザー詳細情報をデータベースから取得するクエリ

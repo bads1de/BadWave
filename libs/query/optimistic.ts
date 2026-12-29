@@ -25,7 +25,7 @@ export const applyOptimisticUpdate = async <T>(
   queryKey: QueryKey,
   update: (previous: T | undefined) => T
 ): Promise<OptimisticContext<T>> => {
-  await queryClient.cancelQueries({ queryKey });
+  await queryClient.cancelQueries({ queryKey, exact: true });
 
   const previous = queryClient.getQueryData<T>(queryKey);
   queryClient.setQueryData<T>(queryKey, (old) => update(old));

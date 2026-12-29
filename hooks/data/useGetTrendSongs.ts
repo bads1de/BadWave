@@ -28,11 +28,9 @@ const useGetTrendSongs = (
     queryFn: () => getTrendSongs(period),
     initialData:
       period === "all" && initialData.length > 0 ? initialData : undefined,
-    // キャッシュ設定を直接宣言
+    // キャッシュ設定を直接宣言（initialData + staleTime で初回マウント時の再取得を防ぎつつ、invalidateQueries 時は再取得可能にする）
     staleTime: 1000 * 60 * 60 * 24, // 1日間
     gcTime: 1000 * 60 * 60 * 24, // 1日間
-    // 初期データがある場合かつ「全期間」の場合は再取得しない
-    enabled: !(period === "all" && initialData.length > 0),
   });
 
 
